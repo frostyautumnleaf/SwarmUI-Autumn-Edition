@@ -225,7 +225,7 @@ public static class OpenH3IRLocalLLM
             }
             // Reasoning off is what OpenH3-IR recommends. It sets temperature itself on each request and recommends no other sampling values, so those stay at llama.cpp's defaults.
             List<string> arguments = ["-m", model, "--host", "127.0.0.1", "--port", $"{Port}", "-c", $"{ContextSize}", "-np", "1", "--device", "none", "-ngl", "0",
-                "--offline", "--no-webui", "--jinja", "--reasoning", "off", "-a", "openh3ir-local"];
+                "--offline", "--no-webui", "--jinja", "--reasoning", "off", "-lzm", "on", "--load-mode", "mmap", "-a", "openh3ir-local"];
             // Benchmarked on an 8-core/16-thread CPU: writing is fastest on the physical cores (llama.cpp's default), while reading prompts
             // was 10-20% faster with 1.5x as many threads. Using every hardware thread for writing halved its speed.
             int cores = PhysicalCores();
