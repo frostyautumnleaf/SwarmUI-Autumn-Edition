@@ -45,6 +45,24 @@ public static class OpenH3IRLocalLLM
     /// <summary>The port the running server listens on.</summary>
     public static int Port;
 
+    /// <summary>The model file the running server was started with.</summary>
+    public static string RunningModel;
+
+    /// <summary>Context size. OpenH3-IR's writing calls ask for up to 20000 output tokens on top of prompts of over 10000, so this leaves room for both.</summary>
+    public const int ContextSize = 40960;
+
+    /// <summary>Finds the vision projector beside a model file, or null if the folder has none. With several, the one whose name best matches the model wins.</summary>
+    public static string FindMMProj(string model)
+    {
+        string name = Path.GetFileNameWithoutExtension(model).ToLowerInvariant();
+        static int commonLength(string a, string b) => Enumerable.Range(0, Math.Min(a.Length, b.Length)).TakeWhile(i => a[i] == b[i]).Count();
+        return Directory.EnumerateFiles(Path.GetDirectoryName(model), "*.gguf")
+            .Where(f => Path.GetFileName(f).Contains("mmproj", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(f => commonLength(name, Path.GetFileNameWithoutExtension(f).ToLowerInvariant().Replace("mmproj-", "").Replace("mmproj_", "")))
+            .ThenBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
+    }
+
     /// <summary>Name of the llama.cpp release archive for this machine.</summary>
     public static string AssetName(string tag)
     {
@@ -155,15 +173,31 @@ public static class OpenH3IRLocalLLM
         File.Move(part, target, true);
     }
 
-    /// <summary>Starts the server if needed, waits until it has loaded, and returns its OpenAI-compatible address.</summary>
-    public static async Task<string> EnsureRunning()
+    /// <summary>Starts the server if needed, waits until it has loaded, and returns its OpenAI-compatible address.
+    /// <paramref name="customModel"/> is a GGUF file to use instead of the downloaded one, or empty.</summary>
+    public static async Task<string> EnsureRunning(string customModel = "")
     {
         await Lock.WaitAsync(Program.GlobalProgramCancel);
         try
         {
+            string model = $"{Folder}/models/{ModelFiles[0].File}";
+            string projector = $"{Folder}/models/{ModelFiles[1].File}";
+            if (!string.IsNullOrWhiteSpace(customModel))
+            {
+                model = Path.GetFullPath(customModel.Trim().Trim('"'));
+                if (!model.EndsWith(".gguf", StringComparison.OrdinalIgnoreCase) || !File.Exists(model) || Path.GetFileName(model).Contains("mmproj", StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new SwarmUserErrorException($"OpenH3 IR Model Path must point to a model '.gguf' file (not the mmproj) on this computer, got '{customModel}'.");
+                }
+                projector = FindMMProj(model);
+            }
             if (Server is not null && !Server.HasExited)
             {
-                return $"http://127.0.0.1:{Port}/v1";
+                if (RunningModel == model)
+                {
+                    return $"http://127.0.0.1:{Port}/v1";
+                }
+                Stop();
             }
             if (!IsInstalled)
             {
@@ -176,9 +210,19 @@ public static class OpenH3IRLocalLLM
                 Port = ((IPEndPoint)listener.LocalEndpoint).Port;
                 listener.Stop();
             }
-            ProcessStartInfo start = new(server, ["-m", $"{Folder}/models/{ModelFiles[0].File}", "--mmproj", $"{Folder}/models/{ModelFiles[1].File}",
-                "--host", "127.0.0.1", "--port", $"{Port}", "-c", "32768", "-np", "1", "--device", "none", "-ngl", "0", "--no-mmproj-offload",
-                "--offline", "--no-webui", "--jinja", "-a", "openh3ir-local"])
+            // Reasoning off is what OpenH3-IR recommends. It sets temperature itself on each request and recommends no other sampling values, so those stay at llama.cpp's defaults.
+            List<string> arguments = ["-m", model, "--host", "127.0.0.1", "--port", $"{Port}", "-c", $"{ContextSize}", "-np", "1", "--device", "none", "-ngl", "0",
+                "--offline", "--no-webui", "--jinja", "--reasoning", "off", "-a", "openh3ir-local"];
+            if (projector is not null)
+            {
+                arguments.AddRange(["--mmproj", projector, "--no-mmproj-offload"]);
+                Logs.Info($"[OpenH3-IR LLM] Using vision file {Path.GetFileName(projector)}");
+            }
+            else
+            {
+                Logs.Warning($"[OpenH3-IR LLM] No mmproj file beside '{model}', so this model cannot read attached pictures or videos.");
+            }
+            ProcessStartInfo start = new(server, arguments)
             {
                 UseShellExecute = false,
                 RedirectStandardOutput = true,
@@ -189,6 +233,7 @@ public static class OpenH3IRLocalLLM
             start.Environment[OperatingSystem.IsMacOS() ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH"] = Path.GetDirectoryName(server);
             Logs.Info("[OpenH3-IR LLM] Starting the local CPU language model server...");
             Server = Process.Start(start);
+            RunningModel = model;
             Server.OutputDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR LLM] {e.Data}");
             Server.ErrorDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR LLM] {e.Data}");
             Server.BeginOutputReadLine();

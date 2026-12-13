@@ -2533,7 +2533,7 @@ public partial class WorkflowGenerator
         if (string.IsNullOrWhiteSpace(url))
         {
             // The built-in server holds exactly one model, so no model name is needed.
-            url = OpenH3IRLocalLLM.EnsureRunning().GetAwaiter().GetResult();
+            url = OpenH3IRLocalLLM.EnsureRunning(UserInput.Get(ComfyUIBackendExtension.OpenH3IRModelPath, "")).GetAwaiter().GetResult();
             model = "";
         }
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri parsed) || !parsed.IsLoopback)

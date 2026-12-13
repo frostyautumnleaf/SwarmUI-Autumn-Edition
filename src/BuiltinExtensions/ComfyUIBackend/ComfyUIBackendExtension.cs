@@ -711,7 +711,7 @@ public class ComfyUIBackendExtension : Extension
     public static T2IParamGroup GroupOpenH3IR;
 
     /// <summary>String parameters for OpenH3-IR. 'OpenH3IRCreativity' is always sent when the group is enabled, so its presence marks the group as on.</summary>
-    public static T2IRegisteredParam<string> OpenH3IRLLMUrl, OpenH3IRLLMModel, OpenH3IRCreativity, OpenH3IREffort, OpenH3IRImageRole, OpenH3IRVideoRole, OpenH3IRAudioRole, OpenH3IRDirection;
+    public static T2IRegisteredParam<string> OpenH3IRLLMUrl, OpenH3IRLLMModel, OpenH3IRModelPath, OpenH3IRCreativity, OpenH3IREffort, OpenH3IRImageRole, OpenH3IRVideoRole, OpenH3IRAudioRole, OpenH3IRDirection;
 
     /// <summary>If true, OpenH3-IR asks for no music.</summary>
     public static T2IRegisteredParam<bool> OpenH3IRNoMusic;
@@ -987,6 +987,9 @@ public class ComfyUIBackendExtension : Extension
             ));
         OpenH3IRLLMModel = T2IParamTypes.Register<string>(new("OpenH3 IR LLM Model", "Name of the model to use on that server.\nLeave empty if the server only has one model.",
             "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2, DoNotPreview: true
+            ));
+        OpenH3IRModelPath = T2IParamTypes.Register<string>(new("OpenH3 IR Model Path", "Full path to a GGUF model file on this computer for the built-in CPU server, instead of the downloaded one.\nA file with 'mmproj' in its name in the same folder is used automatically, and is needed to read pictures or videos.\nOpenH3-IR itself was developed with Qwen3.6 27B (4-bit, with vision).\nOnly used when 'OpenH3 IR LLM URL' is empty, and needs 'Set up local CPU LLM' to have been run once.",
+            "", IgnoreIf: "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.InstallFeatures, OrderPriority: 2.5, DoNotPreview: true
             ));
         OpenH3IRCreativity = T2IParamTypes.Register<string>(new("OpenH3 IR Invention", "How much the writer adds where your prompt is silent.",
             "balanced", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 3, DoNotPreview: true, GetValues: (_) => ["restrained", "balanced", "bold", "extreme"]
