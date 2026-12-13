@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using FreneticUtilities.FreneticExtensions;
 using Newtonsoft.Json.Linq;
 using SwarmUI.Core;
@@ -52,6 +53,30 @@ public class WorkflowGeneratorSteps
 
     public static void Register()
     {
+        AddStep(g =>
+        {
+            if (g.UserInput.Get(ComfyUIBackendExtension.SeedVROnly, false))
+            {
+                T2IModel model = g.UserInput.Get(ComfyUIBackendExtension.SeedVRModel);
+                Image input = g.UserInput.Get(T2IParamTypes.InitImage);
+                g.FinalLoadedModel = model;
+                g.NoVAEOverride = true;
+                (g.FinalLoadedModel, g.CurrentModel, g.CurrentTextEnc, g.CurrentVae) = g.CreateModelLoader(model, "SeedVR2", sectionId: T2IParamInput.SectionID_SeedVR);
+                g.CurrentMedia = g.LoadImage(input, "${initimage}", false, "15");
+                if (input.Type.MetaType == MediaMetaType.Animation)
+                {
+                    ImageMagick.MagickImageCollection frames = input.ToMagickFrames;
+                    g.CurrentMedia.DataType = frames.Count == 1 ? WGNodeData.DT_IMAGE : WGNodeData.DT_VIDEO;
+                    if (frames.Count > 1 && frames.All(f => f.AnimationDelay > 0 && f.AnimationTicksPerSecond > 0))
+                    {
+                        g.CurrentMedia.FPS = 1 / frames.Average(f => (double)f.AnimationDelay / f.AnimationTicksPerSecond);
+                    }
+                }
+                runSeedVR(g);
+                g.CurrentMedia.SaveOutput(g.CurrentVae, null, "9");
+                g.SkipFurtherSteps = true;
+            }
+        }, -16);
         #region Model Loader
         AddStep(g =>
         {
@@ -1565,6 +1590,21 @@ public class WorkflowGeneratorSteps
                     g.CurrentMedia = g.CurrentMedia.WithPath([fromBatch, 0], WGNodeData.DT_LATENT_IMAGE);
                     g.CurrentMedia.Frames = null;
                 }
+                if (g.IsIdeogram4() && g.UserInput.Get(T2IParamTypes.ModelSpecificEnhancements, true) && g.GetPromptImage(false) is JArray reference)
+                {
+                    WGNodeData decoded = g.CurrentMedia.DecodeLatents(g.CurrentVae, false);
+                    string snapback = g.CreateNode("Ideogram46Snapback", new JObject()
+                    {
+                        ["image"] = doMaskShrinkApply(g, decoded.Path),
+                        ["reference"] = reference,
+                        ["change_threshold"] = 15.0,
+                        ["blur"] = 8.0,
+                        ["feather"] = 60.0,
+                        ["shade_match"] = true
+                    });
+                    g.CurrentMedia = decoded.WithPath([snapback, 0]);
+                    g.CurrentMedia.Width = g.CurrentMedia.Height = null;
+                }
             }
             if (g.FinalTrimLatent is not null)
             {
@@ -1583,13 +1623,26 @@ public class WorkflowGeneratorSteps
         {
             (string boundsNode, string croppedMask, string masked, string scaledImage) = g.MaskShrunkInfo;
             g.MaskShrunkInfo = new(null, null, null, null);
-            if (boundsNode is not null)
+            if (boundsNode is not null || (g.UserInput.Get(T2IParamTypes.InitImageRecompositeMask, true) && g.FinalMask is not null && !g.NodeHelpers.ContainsKey("recomposite_mask_result")))
             {
-                imgIn = g.RecompositeCropped(boundsNode, [croppedMask, 0], g.BasicInputImage.Path, imgIn);
-            }
-            else if (g.UserInput.Get(T2IParamTypes.InitImageRecompositeMask, true) && g.FinalMask is not null && !g.NodeHelpers.ContainsKey("recomposite_mask_result"))
-            {
-                imgIn = g.CompositeMask(g.BasicInputImage.Path, imgIn, g.FinalMask);
+                JArray baseImage = g.BasicInputImage.Path;
+                if (g.UserInput.TryGet(T2IParamTypes.BatchSize, out int batchSize) && batchSize > 1)
+                {
+                    string batchNode = g.CreateNode("RepeatImageBatch", new JObject()
+                    {
+                        ["image"] = baseImage,
+                        ["amount"] = batchSize
+                    });
+                    baseImage = [batchNode, 0];
+                }
+                if (boundsNode is not null)
+                {
+                    imgIn = g.RecompositeCropped(boundsNode, [croppedMask, 0], baseImage, imgIn);
+                }
+                else
+                {
+                    imgIn = g.CompositeMask(baseImage, imgIn, g.FinalMask);
+                }
             }
             g.NodeHelpers["recomposite_mask_result"] = $"{imgIn[0]}";
             return imgIn;
@@ -1825,6 +1878,21 @@ public class WorkflowGeneratorSteps
                         }, "26");
                         g.CurrentMedia = g.CurrentMedia.WithPath(["26", 0], WGNodeData.DT_LATENT_VIDEO);
                     }
+                    else if (g.IsMiniMaxH3Image())
+                    {
+                        int precision = T2IModelClassSorter.CompatMiniMaxH3Image.ResolutionPrecision;
+                        width = Math.Max(precision, width / precision * precision);
+                        height = Math.Max(precision, height / precision * precision);
+                        g.CurrentMedia = g.CurrentMedia.AsLatentImage(g.CurrentVae);
+                        g.CreateNode("MiniMaxH3LatentUpscaleWithModel", new JObject()
+                        {
+                            ["model"] = NodePath("27", 0),
+                            ["samples"] = g.CurrentMedia.Path,
+                            ["width"] = width,
+                            ["height"] = height
+                        }, "26");
+                        g.CurrentMedia = g.CurrentMedia.WithPath(["26", 0]);
+                    }
                     else
                     {
                         throw new SwarmUserErrorException($"Cannot latent-upscale with a model for {g.CurrentCompatClass()}, check your Refiner Upscale Method parameter");
@@ -1938,7 +2006,7 @@ public class WorkflowGeneratorSteps
                             newSegmentNode = g.CreateNode("SwarmYoloDetection", new JObject()
                             {
                                 ["image"] = g.CurrentMedia.Path,
-                                ["model_name"] = fullname,
+                                ["model_name"] = fullname.Replace('\\', '/').Replace("/", g.ModelFolderFormat ?? $"{Path.DirectorySeparatorChar}"),
                                 ["index"] = index,
                                 ["class_filter"] = classFilter,
                                 ["sort_order"] = g.UserInput.Get(T2IParamTypes.SegmentSortOrder, "left-right"),
@@ -2373,7 +2441,7 @@ public class WorkflowGeneratorSteps
         }, 12);
         #endregion
         #region SeedVR
-        AddStep(g =>
+        void runSeedVR(WorkflowGenerator g)
         {
             if (!g.UserInput.TryGet(ComfyUIBackendExtension.SeedVRModel, out T2IModel seedVrModel) || seedVrModel is null)
             {
@@ -2485,7 +2553,8 @@ public class WorkflowGeneratorSteps
                 }
             }
             g.CurrentMedia = g.CreateSeedVR2Restore(seedVrModel, media, vae, seed);
-        }, 40);
+        }
+        AddStep(runSeedVR, 40);
         #endregion
         #region Final Cleanups
         AddStep(g =>
