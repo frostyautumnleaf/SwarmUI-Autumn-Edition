@@ -1891,6 +1891,28 @@ body.t2i-minimal .model-block:hover .model-block-menu-button {
     }
 }
 
+/* Saved prompts: text-only cards that can be dragged onto the composer. */
+body.t2i-minimal .sui-prompt-card > img {
+    display: none;
+}
+body.t2i-minimal .sui-prompt-card {
+    cursor: grab;
+}
+body.t2i-minimal .alt_prompt_region.sui-prompt-drop {
+    outline: 2px dashed var(--t2i-accent);
+    outline-offset: -6px;
+    background-color: color-mix(in srgb, var(--t2i-accent) 12%, var(--t2i-card-solid)) !important;
+}
+body.t2i-minimal .sui-save-prompt-label {
+    display: block;
+    margin: 10px 0 4px;
+}
+body.t2i-minimal #save_prompt_modal input[type="text"],
+body.t2i-minimal #save_prompt_modal textarea {
+    width: 100%;
+    max-width: none;
+}
+
 /* ---------- Popovers, modals and menus ---------- */
 
 body.t2i-minimal .sui-popover,

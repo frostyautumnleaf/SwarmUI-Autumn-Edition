@@ -146,6 +146,9 @@
             <a class="nav-link translate" data-bs-toggle="tab" href="#Presets-Tab" aria-selected="false" tabindex="-1" role="tab">Presets</a>
         </li>
         <li class="nav-item" role="presentation">
+            <a class="nav-link translate" data-bs-toggle="tab" href="#Prompts-Tab" id="promptstabheader" aria-selected="false" tabindex="-1" role="tab">Prompts</a>
+        </li>
+        <li class="nav-item" role="presentation">
             <a class="nav-link translate" data-bs-toggle="tab" href="#Models-Tab" id="modelstabheader" aria-selected="false" tabindex="-1" role="tab">Models</a>
         </li>
         <li class="nav-item" role="presentation">
@@ -229,6 +232,9 @@
                 <div class="sui_popover_model_button translate" onclick="presetMenuEdit()">Edit Preset</div>
                 <div class="sui_popover_model_button translate" onclick="presetMenuDelete()">Delete Preset</div>
             </div>
+        </div>
+        <div class="tab-pane genpage-bottom-tab" id="Prompts-Tab" role="tabpanel">
+            <div class="browser_container" id="saved_prompt_list"></div>
         </div>
         <div class="tab-pane genpage-bottom-tab" id="Models-Tab" role="tabpanel">
             <div class="browser_container" id="model_list"></div>

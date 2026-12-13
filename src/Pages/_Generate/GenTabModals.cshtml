@@ -409,3 +409,18 @@
         <button type="button" class="btn btn-secondary basic-button translate" onclick="close_create_new_preset()">Cancel</button>
     </div>
 @WebUtil.ModalFooter()
+@WebUtil.ModalHeader("save_prompt_modal", "Save Prompt")
+    <div class="modal-body">
+        <label class="sui-save-prompt-label translate" for="save_prompt_name">Name</label>
+        <input type="text" class="auto-text" id="save_prompt_name" placeholder="Name (use / to make folders)" autocomplete="off">
+        <label class="sui-save-prompt-label translate" for="save_prompt_positive">Prompt</label>
+        <textarea class="auto-text auto-text-block" id="save_prompt_positive" rows="6"></textarea>
+        <label class="sui-save-prompt-label translate" for="save_prompt_negative">Negative Prompt</label>
+        <textarea class="auto-text auto-text-block" id="save_prompt_negative" rows="3"></textarea>
+    </div>
+    <div class="modal-footer">
+        <span id="save_prompt_modal_error" class="modal_error_bottom"></span>
+        <button type="button" class="btn btn-primary basic-button translate" onclick="savedPrompts.save()">Save</button>
+        <button type="button" class="btn btn-secondary basic-button translate" onclick="$('#save_prompt_modal').modal('hide')">Cancel</button>
+    </div>
+@WebUtil.ModalFooter()

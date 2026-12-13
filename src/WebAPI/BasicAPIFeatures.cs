@@ -37,6 +37,9 @@ public static class BasicAPIFeatures
         API.RegisterAPICall(AddNewPreset, true, Permissions.ManagePresets);
         API.RegisterAPICall(DuplicatePreset, true, Permissions.ManagePresets);
         API.RegisterAPICall(DeletePreset, true, Permissions.ManagePresets);
+        API.RegisterAPICall(ListSavedPrompts, false, Permissions.FundamentalGenerateTabAccess);
+        API.RegisterAPICall(SavePrompt, true, Permissions.ManagePresets);
+        API.RegisterAPICall(DeleteSavedPrompt, true, Permissions.ManagePresets);
         API.RegisterAPICall(GetCurrentStatus, false, Permissions.FundamentalGenerateTabAccess);
         API.RegisterAPICall(InterruptAll, true, Permissions.BasicImageGeneration);
         API.RegisterAPICall(GetUserSettings, false, Permissions.ReadUserSettings);
@@ -555,6 +558,57 @@ public static class BasicAPIFeatures
         [API.APIParameter("Name of the preset to delete.")] string preset)
     {
         return new JObject() { ["success"] = session.User.DeletePreset(preset) };
+    }
+
+    [API.APIDescription("User route to list the user's saved prompts.",
+        """
+            "prompts": [ { "name": "Folder/Name", "positive": "a cat", "negative": "blurry" } ]
+        """)]
+    public static async Task<JObject> ListSavedPrompts(Session session)
+    {
+        JObject[] prompts = [.. session.User.GetAllGenericData("saved_prompts").Select(d => d.Data.ParseToJson())];
+        return new JObject() { ["prompts"] = new JArray(prompts) };
+    }
+
+    [API.APIDescription("User route to save a positive and negative prompt for later reuse.",
+        """
+            "success": true
+            // or:
+            "prompt_fail": "Some friendly error text here"
+        """)]
+    public static async Task<JObject> SavePrompt(Session session,
+        [API.APIParameter("Name to save the prompt under. May contain '/' to place it in a folder.")] string name,
+        [API.APIParameter("The positive prompt text.")] string positive = "",
+        [API.APIParameter("The negative prompt text.")] string negative = "",
+        [API.APIParameter("When editing a saved prompt, its current name.")] string editing = "")
+    {
+        name = Utilities.StrictFilenameClean(name).TrimEnd('/');
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            return new JObject() { ["prompt_fail"] = "Invalid or empty name." };
+        }
+        bool isSameEntry = !string.IsNullOrEmpty(editing) && editing.ToLowerFast() == name.ToLowerFast();
+        if (!isSameEntry && session.User.GetGenericData("saved_prompts", name) is not null)
+        {
+            return new JObject() { ["prompt_fail"] = "A saved prompt with that name already exists." };
+        }
+        JObject data = new() { ["name"] = name, ["positive"] = positive, ["negative"] = negative };
+        session.User.SaveGenericData("saved_prompts", name, data.ToString(Formatting.None));
+        if (!isSameEntry && !string.IsNullOrEmpty(editing))
+        {
+            session.User.DeleteGenericData("saved_prompts", editing);
+        }
+        return new JObject() { ["success"] = true };
+    }
+
+    [API.APIDescription("User route to delete a saved prompt.",
+        """
+            "success": true
+        """)]
+    public static async Task<JObject> DeleteSavedPrompt(Session session,
+        [API.APIParameter("Name of the saved prompt to delete.")] string name)
+    {
+        return new JObject() { ["success"] = session.User.DeleteGenericData("saved_prompts", name) };
     }
 
     /// <summary>Gets current session status. Not an API call.</summary>

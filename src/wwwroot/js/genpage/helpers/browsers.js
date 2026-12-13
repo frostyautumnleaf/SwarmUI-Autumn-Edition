@@ -596,6 +596,14 @@ class GenPageBrowserClass {
             }
             div.dataset.name = file.name;
             div.dataset.src = file.data.src;
+            if (desc.dragData) {
+                // The whole entry drags, carrying data for whatever it gets dropped on.
+                img.draggable = false;
+                div.draggable = true;
+                div.addEventListener('dragstart', (e) => {
+                    e.dataTransfer.setData(desc.dragData.type, desc.dragData.value);
+                });
+            }
             img.classList.add('lazyload');
             img.dataset.src = desc.image;
             if (desc.dragimage) {
