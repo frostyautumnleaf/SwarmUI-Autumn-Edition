@@ -58,8 +58,8 @@ The activity colour is indigo when idle, amber while generating, green on succes
 ## Quick start
 
 ```bash
-git clone https://github.com/frostyautumnleaf/autumn-diffusion
-cd autumn-diffusion
+git clone https://github.com/frostyautumnleaf/SwarmUI-Autumn-Edition
+cd SwarmUI-Autumn-Edition
 ./launch-linux.sh
 ```
 
