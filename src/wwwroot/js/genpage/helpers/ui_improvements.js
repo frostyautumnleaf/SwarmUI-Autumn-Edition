@@ -734,14 +734,13 @@ function doPopover(id, e, openLeft = false) {
 /** Shows a notice popover with the given text and color. */
 function doNoticePopover(text, className, targetX = mouseX, targetY = mouseY) {
     let pop = createDiv(null, `sui-popover sui_popover_model ${className} sui-popover-notice`);
-    pop.style.width = '200px';
-    let x = Math.min(targetX, window.innerWidth - pop.offsetWidth - 10);
-    let y = Math.min(targetY, window.innerHeight - pop.offsetHeight);
-    pop.style.left = `${x}px`;
-    pop.style.top = `${y}px`;
-    pop.style.width = '';
     pop.innerText = translate(text);
+    pop.style.left = '0px';
+    pop.style.top = '0px';
     document.body.appendChild(pop);
+    // Measured after it is on the page with its text, so it can be kept inside the window.
+    pop.style.left = `${Math.max(0, Math.min(targetX, window.innerWidth - pop.offsetWidth - 10))}px`;
+    pop.style.top = `${Math.max(0, Math.min(targetY, window.innerHeight - pop.offsetHeight - 10))}px`;
     setTimeout(() => {
         pop.classList.add('sui-popover-notice-fade-1s');
         setTimeout(() => {
