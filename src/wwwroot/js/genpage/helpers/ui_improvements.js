@@ -54,6 +54,7 @@ class AdvancedPopover {
         this.optionArea.style.width = 'max-content';
         let contentW = this.optionArea.offsetWidth;
         this.optionArea.style.width = `${Math.min(contentW + this.overExtendBy, window.innerWidth - 40)}px`;
+        keepPopoverOnScreen(this.popover);
     }
 
     remove() {
@@ -227,7 +228,7 @@ class AdvancedPopover {
         let maxHeight;
         let extraHeight = (this.textInput ? this.textInput.offsetHeight : 0) + 32;
         let halfCap = Math.max(48, window.innerHeight * 0.45 - extraHeight);
-        let rawExpected = Math.min(this.expectedHeight, this.heightLimit, halfCap);
+        let rawExpected = Math.min(this.optionArea.scrollHeight || this.expectedHeight, this.heightLimit, halfCap);
         let expected = rawExpected + extraHeight;
         if (this.targetY + expected < window.innerHeight) {
             y = this.targetY;
@@ -539,6 +540,12 @@ class UIImprovementHandler {
             return false;
         }
         let popId = `uiimprover_${elem.id}`;
+        if (elem.classList.contains('current_model_view')) {
+            this.lastPopover = this.openModelMenu(elem, popId);
+            e.preventDefault();
+            e.stopPropagation();
+            return false;
+        }
         let rect = elem.getBoundingClientRect();
         let options = [...elem.options].filter(o => o.style.display != 'none');
         /* TEMP Firefox v152 bugfix: if elem options duplicate, rebuild the options list */
@@ -560,6 +567,32 @@ class UIImprovementHandler {
         e.preventDefault();
         e.stopPropagation();
         return false;
+    }
+
+    /** Opens the model selector's own menu: each model's name with its folder and type, lined up with the selector's right edge. */
+    openModelMenu(elem, popId) {
+        let buttons = [...elem.options].filter(o => o.value && o.style.display != 'none').map(o => {
+            let slash = o.value.lastIndexOf('/');
+            let name = o.value.substring(slash + 1);
+            let folder = slash == -1 ? '' : o.value.substring(0, slash);
+            let type = modelsHelpers.getDataFor('Stable-Diffusion', o.value)?.modelClass?.compatClass?.shortCode ?? '';
+            let html = `<span class="t2i-model-name">${escapeHtmlNoBr(name)}</span><span class="t2i-model-folder">${escapeHtmlNoBr(folder)}</span>`;
+            if (type) {
+                html += `<span class="t2i-model-type">${escapeHtmlNoBr(type)}</span>`;
+            }
+            return { key_html: html, key: o.innerText, title: o.value, searchable: `${o.value} ${type}`, className: o.selected ? 't2i-model-option t2i-model-current' : 't2i-model-option', action: () => { o.selected = true; triggerChangeFor(elem); } };
+        });
+        let rect = elem.getBoundingClientRect();
+        let width = Math.min(380, window.innerWidth - 20);
+        let selected = elem.selectedIndex < 0 ? null : elem.selectedOptions[0].innerText;
+        let menu = new AdvancedPopover(popId, buttons, true, Math.max(10, rect.right - width), rect.bottom + 8, document.body, selected);
+        menu.popover.classList.add('t2i-model-menu');
+        menu.textInput.placeholder = 'Search models...';
+        // The menu's own styles change its size, so place it again now they apply.
+        menu.popover.style.left = `${Math.max(10, rect.right - menu.popover.offsetWidth)}px`;
+        menu.reposition();
+        menu.scrollFix();
+        return menu;
     }
 
     /** This used to be a CSS Animation, but browsers try so hard to make those pretty and smooth that it makes a noticeable GPU perf impact. Ow. */
@@ -646,6 +679,14 @@ function hidePopover(id) {
     }
 }
 
+/** Moves a popover left if it now reaches past the right edge of the window. */
+function keepPopoverOnScreen(pop) {
+    let maxRight = window.innerWidth - 10;
+    if (pop.offsetLeft + pop.offsetWidth > maxRight) {
+        pop.style.left = `${Math.max(0, maxRight - pop.offsetWidth)}px`;
+    }
+}
+
 /** Shows the given popover, optionally at the specified location. */
 function showPopover(id, targetX = mouseX, targetY = mouseY) {
     let pop = getRequiredElementById(`popover_${id}`);
@@ -660,6 +701,7 @@ function showPopover(id, targetX = mouseX, targetY = mouseY) {
     pop.style.left = `${x}px`;
     pop.style.top = `${y}px`;
     pop.style.width = '';
+    keepPopoverOnScreen(pop);
     popHide.push(id);
     lastPopoverTime = Date.now();
     lastPopover = id;
