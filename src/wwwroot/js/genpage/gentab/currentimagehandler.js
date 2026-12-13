@@ -778,7 +778,7 @@ function shiftToNextImagePreview(next = true, expand = false, isArrows = false) 
         if (lastHistoryImageDiv == null || lastHistoryImageDiv.parentElement == null) {
             return false;
         }
-        let divs = [...lastHistoryImageDiv.parentElement.children].filter(div => div.classList.contains('image-block') || div.classList.contains('model-block'));
+        let divs = [...lastHistoryImageDiv.parentElement.children].filter(div => div.dataset.name);
         let index = divs.findIndex(div => div == lastHistoryImageDiv);
         if (index == -1) {
             console.log(`Image preview shift failed as current image ${lastHistoryImage} is not in history area`);
