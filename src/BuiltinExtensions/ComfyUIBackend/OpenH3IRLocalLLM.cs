@@ -209,6 +209,11 @@ public static class OpenH3IRLocalLLM
         await Lock.WaitAsync(Program.GlobalProgramCancel);
         try
         {
+            // The launcher can name a default model (launch-linux-wrapped.sh --openh3model), used when the UI gives none.
+            if (string.IsNullOrWhiteSpace(customModel))
+            {
+                customModel = Environment.GetEnvironmentVariable("SWARM_OPENH3_MODEL");
+            }
             string model = $"{Folder}/models/{ModelFiles[0].File}";
             string projector = $"{Folder}/models/{ModelFiles[1].File}";
             if (!string.IsNullOrWhiteSpace(customModel))
