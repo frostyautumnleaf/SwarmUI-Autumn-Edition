@@ -323,15 +323,29 @@ body.t2i-minimal .current_image_batch .tab-content,
 body.t2i-minimal .t2i-bottom-bar .tab-content {
     background-color: transparent !important;
 }
-/* The drag handles between panels are painted like the panels, so no bars show until one is hovered. */
 body.t2i-minimal .splitter-bar {
-    background-color: var(--t2i-card) !important;
+    background-color: var(--t2i-bg) !important;
     box-shadow: none !important;
 }
-/* The vertical handles stop a little short of the horizontal one; this paints the corner they leave. */
+/* The Generate page's drag handles take no room: each lies across the line between its two panels and only shows when hovered.
+   layout.js sizes the panels on that basis. */
 body.t2i-minimal .t2i-top-split-bar,
-body.t2i-minimal .t2i-top-2nd-split-bar {
-    box-shadow: 0 9px 0 var(--t2i-card) !important;
+body.t2i-minimal .t2i-mid-split-bar,
+body.t2i-minimal .t2i-top-imageeditor-bar {
+    background-color: transparent !important;
+    position: relative;
+    z-index: 20;
+}
+body.t2i-minimal .t2i-top-split-bar,
+body.t2i-minimal .t2i-top-imageeditor-bar {
+    vertical-align: top;
+    width: 8px !important;
+    margin: 0 -4px;
+}
+body.t2i-minimal .t2i-mid-split-bar {
+    display: block;
+    height: 8px;
+    margin: -4px 0;
 }
 body.t2i-minimal .splitter-bar:hover {
     background-color: color-mix(in srgb, var(--t2i-accent) 50%, transparent) !important;

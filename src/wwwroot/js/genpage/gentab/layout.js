@@ -674,7 +674,7 @@ class GenTabLayout {
             dynamicSizeTextBox(this.altText);
             dynamicSizeTextBox(this.altNegText);
             if (!this.isSmallWindow) {
-                this.altRegion.style.top = `calc(-${this.altText.offsetHeight + this.altNegText.offsetHeight + this.altImageRegion.offsetHeight}px - 1rem - 7px)`;
+                this.altRegion.style.top = `-${this.altRegion.offsetHeight}px`;
             }
         }
         if (this.isSmallWindow) {
@@ -761,30 +761,30 @@ class GenTabLayout {
     reapplyDesktopPositions(rootTop, leftShut, bottomShut) {
         let barTopLeft = leftShut ? `0px` : this.leftSectionBarPos == -1 ? `28rem` : `${this.leftSectionBarPos}px`;
         let barTopRight = this.rightSectionBarPos == -1 ? `21rem` : `${this.rightSectionBarPos}px`;
-        let curImgWidth = `100vw - ${barTopLeft} - ${barTopRight} - 10px`;
+        let curImgWidth = `100vw - ${barTopLeft} - ${barTopRight}`;
         // TODO: this 'eval()' hack to read the size in advance is a bit cursed.
         let fontRem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         let curImgWidthNum = eval(curImgWidth.replace(/vw/g, `* ${window.innerWidth * 0.01}`).replace(/rem/g, `* ${fontRem}`).replace(/px/g, ''));
         if (curImgWidthNum < 400) {
             barTopRight = `${barTopRight} + ${400 - curImgWidthNum}px`;
-            curImgWidth = `100vw - ${barTopLeft} - ${barTopRight} - 10px`;
+            curImgWidth = `100vw - ${barTopLeft} - ${barTopRight}`;
         }
         this.altRegion.style.visibility = '';
         this.inputSidebar.style.width = `${barTopLeft}`;
         this.inputSidebar.style.display = leftShut ? 'none' : '';
-        this.altRegion.style.width = `calc(100vw - ${barTopLeft} - ${barTopRight} - 10px)`;
+        this.altRegion.style.width = `calc(${curImgWidth})`;
         this.mainImageArea.style.width = `calc(100vw - ${barTopLeft})`;
         this.mainImageArea.scrollTop = 0;
         if (imageEditor && imageEditor.active) {
             let imageEditorSizePercent = this.imageEditorBarPos < 0 ? 0.5 : (this.imageEditorBarPos / 100.0);
             imageEditor.inputDiv.style.width = `calc((${curImgWidth}) * ${imageEditorSizePercent})`;
-            this.currentImage.style.width = `calc((${curImgWidth}) * ${(1.0 - imageEditorSizePercent)} - 6px)`;
+            this.currentImage.style.width = `calc((${curImgWidth}) * ${(1.0 - imageEditorSizePercent)})`;
         }
         else {
             this.currentImage.style.width = `calc(${curImgWidth})`;
         }
         this.currentImageWrapbox.style.width = `calc(${curImgWidth})`;
-        this.currentImageBatch.style.width = `calc(${barTopRight} - 6px)`;
+        this.currentImageBatch.style.width = `calc(${barTopRight})`;
         if (this.currentImageBatchCore.offsetWidth < 425) {
             this.currentImageBatchCore.classList.add('current_image_batch_core_small');
         }
@@ -795,28 +795,28 @@ class GenTabLayout {
         // With the bottom panel shut, the tab row sits at the very bottom, where the version label would cover Quick Tools.
         document.body.classList.toggle('t2i-bottom-shut', bottomShut);
         if (this.bottomSectionBarPos != -1 || bottomShut) {
-            let addedHeight = '3.7rem';
+            let addedHeight = '3.3rem';
             let fixed = bottomShut ? `(${rootTop}px + ${addedHeight})` : `${this.bottomSectionBarPos}px`;
             this.leftSplitBar.style.height = `calc(100vh - ${fixed})`;
-            this.rightSplitBar.style.height = `calc(100vh - ${fixed} - 5px)`;
+            this.rightSplitBar.style.height = `calc(100vh - ${fixed})`;
             this.inputSidebar.style.height = `calc(100vh - ${fixed})`;
             this.mainImageArea.style.height = `calc(100vh - ${fixed})`;
             this.currentImageWrapbox.style.height = `calc(100vh - ${fixed} - ${altHeight})`;
             this.editorSizebar.style.height = `calc(100vh - ${fixed} - ${altHeight})`;
             this.currentImageBatch.style.height = `calc(100vh - ${fixed})`;
             this.topSection.style.height = `calc(100vh - ${fixed})`;
-            this.bottomBar.style.height = `calc(${fixed} - 45px)`;
+            this.bottomBar.style.height = `calc(${fixed} - ${rootTop}px)`;
         }
         else {
-            this.leftSplitBar.style.height = 'calc(49vh)';
-            this.rightSplitBar.style.height = 'calc(49vh)';
+            this.leftSplitBar.style.height = 'calc(50vh)';
+            this.rightSplitBar.style.height = 'calc(50vh)';
             this.inputSidebar.style.height = '';
             this.mainImageArea.style.height = '';
-            this.currentImageWrapbox.style.height = `calc(49vh - ${altHeight} + 1rem)`;
-            this.editorSizebar.style.height = `calc(49vh - ${altHeight})`;
+            this.currentImageWrapbox.style.height = `calc(50vh - ${altHeight})`;
+            this.editorSizebar.style.height = `calc(50vh - ${altHeight})`;
             this.currentImageBatch.style.height = '';
             this.topSection.style.height = '';
-            this.bottomBar.style.height = `calc(49vh - 30px)`;
+            this.bottomBar.style.height = `calc(50vh - ${rootTop}px)`;
         }
     }
 
@@ -921,7 +921,7 @@ class GenTabLayout {
             let offX = x;
             offX = Math.min(Math.max(offX, 100), window.innerWidth - 10);
             if (this.leftBarDrag) {
-                this.leftSectionBarPos = Math.min(offX - 3, 51 * 16);
+                this.leftSectionBarPos = Math.min(offX, 51 * 16);
                 this.setLeftShut(this.leftSectionBarPos < 290);
                 this.reapplyPositions();
             }
@@ -933,9 +933,9 @@ class GenTabLayout {
                 this.reapplyPositions();
             }
             if (this.imageEditorSizeBarDrag) {
-                let maxAreaWidth = imageEditor.inputDiv.offsetWidth + this.currentImage.offsetWidth + 10;
+                let maxAreaWidth = imageEditor.inputDiv.offsetWidth + this.currentImage.offsetWidth;
                 let imageAreaLeft = imageEditor.inputDiv.getBoundingClientRect().left;
-                let val = Math.min(Math.max(offX - imageAreaLeft + 3, 200), maxAreaWidth - 200);
+                let val = Math.min(Math.max(offX - imageAreaLeft, 200), maxAreaWidth - 200);
                 this.imageEditorBarPos = Math.min(90, Math.max(10, val / maxAreaWidth * 100));
                 this.reapplyPositions();
             }
@@ -943,7 +943,7 @@ class GenTabLayout {
                 const MID_OFF = 85;
                 let refY = Math.min(Math.max(e.pageY, MID_OFF), window.innerHeight - MID_OFF);
                 this.setBottomShut(refY >= window.innerHeight - MID_OFF);
-                this.bottomSectionBarPos = window.innerHeight - refY + this.topSection.getBoundingClientRect().top + 3;
+                this.bottomSectionBarPos = window.innerHeight - refY + this.topSection.getBoundingClientRect().top;
                 this.reapplyPositions();
             }
         };
