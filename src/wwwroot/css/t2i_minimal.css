@@ -2000,6 +2000,99 @@ body.t2i-minimal .sui-hover-tip-rich .sui-card-text:has(.param_view_block) {
     mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
 }
 
+/* ---------- Server status banner (backends loading, errored, ...) ---------- */
+
+/* A small pill just under the header, in place of the full-width flashing strip. */
+body.t2i-minimal .top-status-bar-wrapper,
+body.t2i-minimal .top-status-bar-wrapper:hover {
+    display: flex;
+    justify-content: center;
+    position: fixed;
+    top: 60px;
+    left: 0;
+    width: 100%;
+    height: 0;
+    z-index: 1000;
+    pointer-events: none;
+}
+body.t2i-minimal .top-status-bar {
+    --sui-status: #f59e0b;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    position: static;
+    box-sizing: border-box;
+    width: max-content;
+    height: max-content;
+    max-width: calc(100vw - 24px);
+    padding: 8px 18px 8px 12px;
+    border: 1px solid color-mix(in srgb, var(--sui-status) 45%, transparent);
+    border-radius: 999px;
+    background-color: var(--t2i-card-solid);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    color: var(--t2i-text);
+    font-family: var(--t2i-font);
+    font-size: 12.5px;
+    font-weight: 500;
+    line-height: 1.45;
+    opacity: 1;
+    animation: none;
+    pointer-events: auto;
+    transition: opacity 0.2s;
+}
+body.t2i-minimal .top-status-bar:empty {
+    display: none;
+}
+/* Pointing at it fades it, to see what is underneath. */
+body.t2i-minimal .top-status-bar:hover {
+    opacity: 0.15;
+}
+/* Loading: a turning ring. */
+body.t2i-minimal .top-status-bar::before {
+    content: '';
+    flex: 0 0 auto;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 2px solid color-mix(in srgb, var(--sui-status) 28%, transparent);
+    border-top-color: var(--sui-status);
+    border-radius: 50%;
+    animation: sui-status-spin 0.9s linear infinite;
+}
+body.t2i-minimal .top-status-bar.status-bar-error {
+    --sui-status: #f43f5e;
+}
+body.t2i-minimal .top-status-bar.status-bar-error::before {
+    content: '!';
+    border: none;
+    background-color: color-mix(in srgb, var(--sui-status) 22%, transparent);
+    color: #fb7185;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 16px;
+    text-align: center;
+    animation: none;
+}
+body.t2i-minimal .top-status-bar.status-bar-soft::before {
+    width: 8px;
+    height: 8px;
+    border: none;
+    background-color: var(--sui-status);
+    animation: none;
+}
+@keyframes sui-status-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+/* The header takes two rows on narrow windows. */
+@media (max-width: 900px) {
+    body.t2i-minimal .top-status-bar-wrapper,
+    body.t2i-minimal .top-status-bar-wrapper:hover {
+        top: 98px;
+    }
+}
+
 /* ---------- Error popup ---------- */
 
 body.t2i-minimal .center-toast.toast-error-box {
