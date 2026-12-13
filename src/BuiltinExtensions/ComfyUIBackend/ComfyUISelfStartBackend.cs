@@ -567,6 +567,11 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
             {
                 await install(libFolder, pipName);
             }
+            // MiniMax H3 Extender imports torchaudio without listing it. '--no-deps' so that the installed torch is never changed.
+            if (Directory.Exists($"{ComfyUIBackendExtension.Folder}/DLNodes/ComfyUI_MiniMax_H3_Extender"))
+            {
+                await install("torchaudio", "--no-deps torchaudio==2.11.1");
+            }
             string numpyVers = getVers("numpy");
             if (numpyVers is null || ParseVersion(numpyVers) < Version.Parse("1.25"))
             {
