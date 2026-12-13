@@ -406,6 +406,10 @@ function doToggleGroup(id) {
         setCookie(`group_toggle_${groupId}`, elem.checked ? 'yes' : 'no', getParamMemoryDays());
     }
     doGroupOpenUpdate(group, parent, group.style.display != 'none');
+    if (groupId == 'openhir') {
+        // Other groups have options that are only shown while this one is on.
+        hideUnsupportableParams();
+    }
 }
 
 function isParamAdvanced(p) {
@@ -1533,6 +1537,10 @@ function hideUnsupportableParams() {
                 show = false;
             }
             if (!filterShow) {
+                show = false;
+            }
+            // 'H3 Extender Shot Per Clip' only means something while the 'OpenH3 IR' group is on. (IDs keep letters only.)
+            if (param.id == 'hextendershotperclip' && !document.getElementById('input_group_content_openhir_toggle')?.checked) {
                 show = false;
             }
             if (param.depend_non_default) {

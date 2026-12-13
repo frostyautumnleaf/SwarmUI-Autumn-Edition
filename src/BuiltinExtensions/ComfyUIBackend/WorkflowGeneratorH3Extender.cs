@@ -161,7 +161,7 @@ public partial class WorkflowGenerator
             }
             int count = durations.Count;
             JObject prompts = [];
-            if (UserInput.Get(ComfyUIBackendExtension.OpenH3IRShotPerClip, true))
+            if (UserInput.Get(ComfyUIBackendExtension.H3ExtenderShotPerClip, false))
             {
                 // The language model splits the prompt into one part per clip, and each part gets its own shot brief.
                 JObject irInputs = CreateOpenH3IRInputs(creativity, clipFrames);

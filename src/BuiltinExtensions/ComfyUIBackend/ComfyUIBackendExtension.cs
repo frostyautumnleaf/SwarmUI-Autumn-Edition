@@ -723,6 +723,9 @@ public class ComfyUIBackendExtension : Extension
     /// <summary>Total video length for H3 Extender, in seconds. Always sent when the group is enabled, so its presence marks the group as on.</summary>
     public static T2IRegisteredParam<double> H3ExtenderLength;
 
+    /// <summary>With OpenH3-IR also enabled, whether each clip gets its own shot written by it.</summary>
+    public static T2IRegisteredParam<bool> H3ExtenderShotPerClip;
+
     /// <summary>Length of each generated clip, in seconds.</summary>
     public static T2IRegisteredParam<double> H3ExtenderClipLength;
 
@@ -734,9 +737,6 @@ public class ComfyUIBackendExtension : Extension
 
     /// <summary>String parameters for OpenH3-IR. 'OpenH3IRCreativity' is always sent when the group is enabled, so its presence marks the group as on.</summary>
     public static T2IRegisteredParam<string> OpenH3IRLLMUrl, OpenH3IRLLMModel, OpenH3IRModelPath, OpenH3IRCreativity, OpenH3IREffort, OpenH3IRImageRole, OpenH3IRVideoRole, OpenH3IRAudioRole, OpenH3IRDirection;
-
-    /// <summary>With H3 Extender, whether each clip gets its own shot written by OpenH3-IR.</summary>
-    public static T2IRegisteredParam<bool> OpenH3IRShotPerClip;
 
     /// <summary>If true, OpenH3-IR asks for no music.</summary>
     public static T2IRegisteredParam<bool> OpenH3IRNoMusic;
@@ -1019,6 +1019,9 @@ public class ComfyUIBackendExtension : Extension
         H3ExtenderClipPrompts = T2IParamTypes.Register<string>(new("H3 Extender Clip Prompts", "Optional different prompts for successive clips, separated by a line containing only ---\nThe last one repeats for any remaining clips. When off, every clip uses the main prompt.",
             "", FeatureFlag: extFlags, Group: GroupH3Extender, Permission: Permissions.ParamVideo, OrderPriority: 4, Toggleable: true, DoNotPreview: true
             ));
+        H3ExtenderShotPerClip = T2IParamTypes.Register<bool>(new("H3 Extender Shot Per Clip", "If enabled, the language model splits your prompt into one part per clip, and OpenH3 IR writes a separate shot for each. This takes one long writing step per clip.\nIf disabled, every clip uses the same brief.\nOnly available while the OpenH3 IR group is enabled.",
+            "false", IgnoreIf: "false", FeatureFlag: $"{extFlags},openh3ir", Group: GroupH3Extender, Permission: Permissions.ParamVideo, OrderPriority: 5, DoNotPreview: true
+            ));
         // ================================================ OpenH3-IR ================================================
         GroupOpenH3IR = new T2IParamGroup("OpenH3 IR", Toggles: true, Open: false, OrderPriority: 39, Parent: T2IParamTypes.GroupAdvancedVideo,
             Description: "Rewrites your prompt and attached references into the structured brief MiniMax H3 is built to read, using <a target=\"_blank\" href=\"https://github.com/ruashots/open-h3-ir\">OpenH3-IR</a>.\nNeeds a language model running on this machine (click 'Set up local CPU LLM' below, or use eg Ollama or LM Studio), with vision support if you attach pictures or videos. Only local addresses are allowed.\nWrite @speaks(\"a line\") to lock exact dialogue.");
@@ -1040,9 +1043,6 @@ public class ComfyUIBackendExtension : Extension
             ));
         OpenH3IRShots = T2IParamTypes.Register<int>(new("OpenH3 IR Shots", "Number of shots to cut the video into. 0 lets OpenH3-IR decide.",
             "0", Min: 0, Max: 10, FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 5, DoNotPreview: true
-            ));
-        OpenH3IRShotPerClip = T2IParamTypes.Register<bool>(new("OpenH3 IR Shot Per Clip", "Only used with H3 Extender.\nIf enabled, the language model splits your prompt into one part per clip, and OpenH3-IR writes a separate shot for each. This takes one long writing step per clip.\nIf disabled, every clip uses the same brief.",
-            "true", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 5.5, DoNotPreview: true
             ));
         OpenH3IRImageRole = T2IParamTypes.Register<string>(new("OpenH3 IR Image Role", "What your attached prompt images are for.",
             "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 6, DoNotPreview: true, GetValues: (_) => ["subject///Something in the shot", "environment///The setting", "style///A style to copy", "storyboard///Storyboard"]
