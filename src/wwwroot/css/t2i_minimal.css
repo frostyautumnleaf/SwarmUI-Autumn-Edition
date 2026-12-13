@@ -1354,17 +1354,56 @@ body.t2i-minimal .current_image_batch_core {
     padding: 14px;
     padding-top: 50px;
 }
+/* Thumbnails: hovering lifts the tile, pressing pushes it back down, and the selected one sits on a tinted, glowing panel.
+   --sui-star and --sui-glow are separate so that a starred tile keeps its gold edge in every state. */
 body.t2i-minimal .image-block {
+    --sui-star: 0 0 0 0 transparent;
+    --sui-glow: 0 0 0 0 transparent;
     border-radius: 12px;
     border: 1px solid transparent;
-    transition: border-color 0.2s, background-color 0.2s;
-}
-body.t2i-minimal .image-block:hover,
-body.t2i-minimal .image-block.image-block-current {
-    border-color: var(--box-selected-border-stronger);
+    box-shadow: var(--sui-star), var(--sui-glow);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s, background-color 0.16s;
 }
 body.t2i-minimal .image-block-starred {
-    box-shadow: 0 0 0 1px var(--star);
+    --sui-star: 0 0 0 1px var(--star);
+}
+body.t2i-minimal .image-block.image-block-legacy {
+    padding-top: 7px;
+}
+body.t2i-minimal .image-block img,
+body.t2i-minimal .image-block video {
+    border-radius: 8px;
+    transition: filter 0.16s;
+}
+body.t2i-minimal .image-block:hover {
+    --sui-glow: 0 10px 22px rgba(0, 0, 0, 0.45);
+    transform: translateY(-2px);
+    border-color: var(--t2i-line-strong);
+    background: var(--t2i-field-hover) !important;
+}
+body.t2i-minimal .image-block:hover img,
+body.t2i-minimal .image-block:hover video {
+    filter: brightness(1.1);
+}
+body.t2i-minimal .image-block.image-block-current,
+body.t2i-minimal .image-block.model-selected {
+    --sui-glow: 0 6px 20px color-mix(in srgb, var(--t2i-accent) 32%, transparent);
+    outline: none;
+    border-color: color-mix(in srgb, var(--t2i-accent) 75%, transparent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--t2i-accent) 30%, transparent), color-mix(in srgb, var(--t2i-accent) 10%, transparent)) !important;
+}
+body.t2i-minimal .image-block.image-block-current .image-preview-text,
+body.t2i-minimal .image-block.model-selected .image-preview-text {
+    color: var(--t2i-text);
+}
+body.t2i-minimal .image-block:active {
+    transform: translateY(0) scale(0.97);
+}
+/* While picking several items, only the picked ones are marked. */
+body.t2i-minimal .browser-multiselect-mode .image-block.image-block-current {
+    --sui-glow: 0 0 0 0 transparent;
+    border-color: transparent;
+    background: transparent !important;
 }
 /* Generating tiles: instead of a spinner, a diagonal sheen sweeps from the top-left to the bottom-right corner. */
 body.t2i-minimal .image-block:has(.loading-spinner-parent) {
@@ -1698,14 +1737,33 @@ body.t2i-minimal .model-block:hover {
     background-color: var(--t2i-field-hover);
     border-color: var(--t2i-line-strong);
 }
+/* Cards move like the thumbnails do. The info popup reuses the card classes, so it is left still. */
+body.t2i-minimal .model-block:not(.sui-popover) {
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s, background-color 0.16s;
+}
+body.t2i-minimal .model-block:not(.sui-popover):hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.45);
+}
+body.t2i-minimal .model-block:not(.sui-popover):active {
+    transform: translateY(0) scale(0.99);
+}
 body.t2i-minimal .model-block.model-loaded {
     border-color: color-mix(in srgb, var(--t2i-accent) 35%, transparent);
 }
 body.t2i-minimal .model-block.model-selected,
 body.t2i-minimal .model-block.preset-block-selected {
-    background: color-mix(in srgb, var(--t2i-accent) 10%, transparent) !important;
-    border-color: var(--t2i-accent) !important;
-    box-shadow: 0 0 0 1px var(--t2i-accent);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--t2i-accent) 22%, transparent), color-mix(in srgb, var(--t2i-accent) 8%, transparent)) !important;
+    border-color: color-mix(in srgb, var(--t2i-accent) 75%, transparent) !important;
+    box-shadow: 0 6px 20px color-mix(in srgb, var(--t2i-accent) 32%, transparent) !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    body.t2i-minimal .image-block:hover,
+    body.t2i-minimal .image-block:active,
+    body.t2i-minimal .model-block:not(.sui-popover):hover,
+    body.t2i-minimal .model-block:not(.sui-popover):active {
+        transform: none;
+    }
 }
 body.t2i-minimal .model-block > img,
 body.t2i-minimal .model-block > video {
