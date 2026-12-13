@@ -8,7 +8,7 @@ Nonetheless, here's a step-by-step you can follow:
 
 ## Installing
 
-Step one: [Install SwarmUI](/README.md#installing-on-windows).
+Step one: [Install SwarmUI](/README.md#quick-start).
 
 Once you've ran the basic program-installation, if all went well, it will open a web interface to select basic install settings.
 - It starts with an option to skip the installer and use defaults. New users might prefer this. Otherwise:
