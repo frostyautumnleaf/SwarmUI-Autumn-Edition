@@ -1099,6 +1099,47 @@ body.t2i-minimal .alt-interrupt:not(.interrupt-button-none):hover {
     background: rgba(244, 63, 94, 0.28) !important;
     color: #ffffff !important;
 }
+/* Desktop: a short prompt bar, with the token counter in its bottom right corner. */
+body.t2i-minimal.large-window .alt_prompt_region {
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+body.t2i-minimal.large-window .alt_prompt_extra_area:not(:has(.alt-prompt-image-container)) {
+    display: none;
+}
+body.t2i-minimal.large-window .alt_prompt_textboxes br {
+    display: none;
+}
+body.t2i-minimal.large-window .alt_prompt_textbox {
+    display: block;
+    padding-top: 5px;
+    padding-bottom: 5px;
+}
+body.t2i-minimal.large-window .alt_prompt_textboxes textarea + br + textarea {
+    margin-top: 2px;
+    padding-right: 130px;
+}
+body.t2i-minimal.large-window .alt-text-tokencount-wrapper {
+    order: 1;
+    align-self: flex-end;
+    left: 0 !important;
+    top: 0 !important;
+}
+body.t2i-minimal.large-window .alt-text-tokencount {
+    position: absolute;
+    top: auto !important;
+    left: auto !important;
+    right: 8px;
+    bottom: 6px;
+    white-space: nowrap;
+    line-height: 1.4;
+}
+body.t2i-minimal.large-window .alt-prompt-buttons-wrapper {
+    order: 2;
+}
+body.t2i-minimal.large-window .alt-text-add-button {
+    top: 0;
+}
 /* Attachments: a row of thumbnail tiles. The title and buttons sit on a flat scrim along the tile's top edge. */
 body.t2i-minimal .alt_prompt_extra_area {
     display: flex;
