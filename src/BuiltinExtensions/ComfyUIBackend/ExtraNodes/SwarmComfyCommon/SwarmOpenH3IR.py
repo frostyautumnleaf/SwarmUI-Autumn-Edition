@@ -159,44 +159,67 @@ def backend_profile() -> str:
     return get_config().profile
 
 
-def split_into_parts(backend, prompt: str, count: int, seconds: float, seed: int):
-    """Asks the language model to divide one video idea into consecutive parts, one per generated clip."""
-    ask = (f"A single continuous video is generated as {count} consecutive clips of about {seconds:.0f} seconds each. "
-           f"Split the idea below into exactly {count} parts, in order, one per clip. Each part is one or two plain sentences saying what happens "
-           "during that clip. Together they must tell the idea from start to end without repeating actions. Name the same subjects and setting "
-           "the same way in every part, because each part is read on its own. Do not write timestamps, shot numbers, or camera jargon. "
-           'Keep every @speaks("...") exactly as written, in exactly one part.\n'
-           f"Answer with only {count} lines, in the form 'PART 1: ...' to 'PART {count}: ...', and nothing else.\n\nIdea:\n" + prompt)
+SHARED_ASK = ("First write one line 'SCENE: ...' with everything that must look the same in every clip: each subject's appearance, "
+              "every object needed anywhere in the video (also ones only used later) and where it sits, the place, the lighting, the time of day, "
+              "and the visual style. Then write one line 'MUSIC: ...' describing one steady piece of background music that suits the whole video, "
+              "with no fade in or fade out.")
+
+
+def ask_model(backend, ask: str, seed: int) -> str:
+    """One plain-text question to the language model. Returns an empty string if it could not be answered."""
     backend.require_available()
     # Plain lines rather than JSON: smaller models often repeat a JSON schema back instead of just answering.
     try:
-        answer = backend.chat([{"role": "user", "content": ask}], thinking=False, temperature=0.4, seed=seed, max_tokens=8000).content
+        return backend.chat([{"role": "user", "content": ask}], thinking=False, temperature=0.4, seed=seed, max_tokens=8000).content
     except Exception as ex:
-        print(f"[Swarm] OpenH3-IR could not split the prompt, so every clip gets the whole prompt: {ex}")
-        answer = ""
-    return fit_parts(parse_parts(answer, count), count, prompt)
+        print(f"[Swarm] OpenH3-IR could not plan the clips, continuing without it: {ex}")
+        return ""
 
 
-PART_LINE = re.compile(r"^[\s>*#-]*part\s*(\d+)\s*\**\s*[:.)\u2013\u2014-]+\s*\**\s*(.*)$", re.IGNORECASE)
+def plan_clips(backend, prompt: str, count: int, seconds: float, seed: int):
+    """Asks the language model to describe what stays the same, and to divide one video idea into consecutive parts, one per clip.
+    Returns (parts, scene, music)."""
+    ask = (f"A single continuous video is generated as {count} consecutive clips of about {seconds:.0f} seconds each, without any camera cuts. "
+           f"{SHARED_ASK} Then split the idea below into exactly {count} parts, in order, one per clip. Each part is one or two plain sentences saying "
+           "what happens during that clip, starting where the part before it ends. Together they must tell the idea from start to end without repeating "
+           "actions. Do not write timestamps, shot numbers, or camera jargon. "
+           'Keep every @speaks("...") exactly as written, in exactly one part.\n'
+           f"Answer with only these lines, 'SCENE: ...', 'MUSIC: ...', then 'PART 1: ...' to 'PART {count}: ...', and nothing else.\n\nIdea:\n" + prompt)
+    parts, scene, music = parse_plan(ask_model(backend, ask, seed), count)
+    return fit_parts(parts, count, prompt), scene, music
 
 
-def parse_parts(answer: str, count: int):
-    """Reads 'PART n: ...' lines from the model's answer. Anything before the first one is ignored,
-    wrapped lines are joined, and if the model starts over, its last version of a part wins."""
-    parts = {}
+def plan_shared(backend, prompt: str, sections, seed: int):
+    """(scene, music) for clips whose prompts the user already wrote."""
+    ask = (f"A single continuous video is generated clip by clip, without any camera cuts. {SHARED_ASK}\n"
+           "Answer with only those two lines, and nothing else.\n\nVideo:\n" + "\n".join(dict.fromkeys([prompt, *sections])))
+    _, scene, music = parse_plan(ask_model(backend, ask, seed), 0)
+    return scene, music
+
+
+PLAN_LINE = re.compile(r"^[\s>*#-]*(part\s*(\d+)|scene|music)\s*\**\s*[:.)\u2013\u2014-]+\s*\**\s*(.*)$", re.IGNORECASE)
+
+
+def parse_plan(answer: str, count: int):
+    """Reads 'SCENE:', 'MUSIC:' and 'PART n:' lines from the model's answer, as (parts, scene, music). Anything before the first one
+    is ignored, wrapped lines are joined, and if the model starts over, its last version of a line wins."""
+    found = {}
     current = None
     for line in str(answer or "").splitlines():
-        match = PART_LINE.match(line)
+        match = PLAN_LINE.match(line)
         if match:
-            number = int(match.group(1))
-            current = number if 1 <= number <= count else None
-            if current:
-                parts[current] = match.group(2).strip()
+            current = int(match.group(2)) if match.group(2) else match.group(1).lower()
+            if isinstance(current, int) and not 1 <= current <= count:
+                current = None
+            if current is not None:
+                found[current] = match.group(3).strip()
         elif not line.strip():
             current = None
-        elif current:
-            parts[current] = f"{parts[current]} {line.strip()}".strip()
-    return [parts[n] for n in sorted(parts) if parts[n]]
+        elif current is not None:
+            found[current] = f"{found[current]} {line.strip()}".strip()
+    parts = [found[n] for n in sorted(k for k in found if isinstance(k, int)) if found[n]]
+    # Dialogue belongs to the parts only, so it is never spoken in every clip.
+    return parts, SPEAKS.sub("", found.get("scene", "")).strip(), SPEAKS.sub("", found.get("music", "")).strip()
 
 
 def fit_parts(parts, count: int, prompt: str):
@@ -220,6 +243,39 @@ def fit_parts(parts, count: int, prompt: str):
         index = min(count - 1, wanted.index(line) * count // len(wanted))
         parts[index] = f'{parts[index]} @speaks("{line}")'
     return parts
+
+
+def brief_ending(brief: str) -> str:
+    """The last couple of sentences of what a brief shows, which is where the next clip has to pick up."""
+    match = re.search(r"(?:integrated_multimodal_description|detailed_description):(.*?)(?:\n\s*overall_soundscape:|$)", brief, re.DOTALL)
+    text = match.group(1) if match else brief
+    # Dialogue, quotes, timestamps and reference labels belong to that brief only.
+    text = re.sub(r"<d>.*?</d>|\"[^\"]*\"|\[Shot \d+\]|At \d\d:\d\d\.\d+,?", " ", text, flags=re.DOTALL)
+    text = re.sub(r"(?:\b[Tt]he )?<(?:Subject|Picture|Video|Audio) \d+>", "the same subject", text)
+    text = re.sub(r"<[^>]*>", " ", text)
+    sentences = [sentence for sentence in re.split(r"(?<=[.!?])\s+", " ".join(text.split())) if sentence]
+    return " ".join(sentences[-2:])
+
+
+def clip_request(section: str, scene: str, music: str, previous: str, one_take: bool) -> str:
+    """The text OpenH3-IR compiles for one clip of a longer video."""
+    lines = [section]
+    if scene:
+        lines.append("This is part of one longer continuous video. These details stay exactly the same all the way through, "
+                     f"and objects listed here are present even before they are used: {scene}")
+    if music:
+        lines.append(f"The background music is the same throughout: {music}")
+    if previous:
+        lines.append("This clip starts at the exact moment the previous one ended. Carry on from the same positions and directions "
+                     f"of movement, without introducing the scene again. The previous clip ended like this: {brief_ending(previous)}")
+    if one_take:
+        lines.append("Film it as one unbroken take: the camera never cuts to another shot or angle.")
+    return "\n".join(lines)
+
+
+def with_music(brief: str, music: str) -> str:
+    """Gives a brief the video's shared music description, as each brief would otherwise write its own."""
+    return re.sub(r"(non_diegetic_music:[ \t]*\n?).*\Z", lambda m: m.group(1) + music, brief, flags=re.DOTALL)
 
 
 class SwarmOpenH3IRPrompt:
@@ -265,23 +321,31 @@ class SwarmOpenH3IRClipPrompts:
         import comfy.model_management
         given = [str(part) for part in json.loads(parts or "[]") if str(part).strip()]
         with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs:
+            scene, music = "", ""
             if given:
                 sections = [given[min(i, len(given) - 1)] for i in range(count)]
+                if count > 1:
+                    scene, music = plan_shared(backend, prompt, sections, seed)
             elif count == 1:
                 sections = [prompt]
             else:
-                sections = split_into_parts(backend, prompt, count, seconds, seed)
+                sections, scene, music = plan_clips(backend, prompt, count, seconds, seed)
+            if no_music:
+                music = ""
+            print(f"[Swarm] OpenH3-IR shared scene: {scene}\n[Swarm] OpenH3-IR shared music: {music}")
+            # One shot per clip unless asked otherwise, so a clip does not cut away from the motion it continues.
+            shots = shots or 1
             briefs = []
             done = {}
             for index, section in enumerate(sections):
                 # Each clip is slow to write, so allow 'Interrupt' between them.
                 comfy.model_management.throw_exception_if_processing_interrupted()
                 print(f"[Swarm] OpenH3-IR clip {index + 1}/{count}: {section}")
-                if section not in done:
-                    intent = section if index == 0 else f"This continues seamlessly from the previous moment of the same video. {section}"
-                    # One shot per clip unless asked otherwise, so a clip does not cut away from the motion it continues.
-                    done[section] = compile_brief_for(backend, intent, refs, seconds, aspect, creativity, effort, no_music, shots or 1, seed, direction)
-                briefs.append(done[section])
+                request = clip_request(section, scene, music, briefs[-1] if briefs else "", shots == 1 and count > 1)
+                if request not in done:
+                    brief = compile_brief_for(backend, request, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction)
+                    done[request] = with_music(brief, music) if music else brief
+                briefs.append(done[request])
         shown = "\n\n".join(f"--- Clip {i + 1} ---\n{brief}" for i, brief in enumerate(briefs))
         return {"ui": {"swarm_openh3ir_prompt": [shown]}, "result": tuple(briefs) + ("",) * (MAX_CLIPS - len(briefs))}
 
