@@ -250,6 +250,17 @@ class GenerateHandler {
             if (data.gen_progress.batch_index in images) {
                 let imgHolder = images[data.gen_progress.batch_index];
                 let div = this.getDiv(imgHolder);
+                // Metadata can be resent mid-generation, eg when OpenH3-IR has finished rewriting the prompt.
+                if (data.gen_progress.metadata && imgHolder.metadata != data.gen_progress.metadata) {
+                    imgHolder.metadata = data.gen_progress.metadata;
+                    if (div) {
+                        div.dataset.metadata = imgHolder.metadata;
+                    }
+                    let shownElem = document.getElementById(this.imageId);
+                    if (shownElem && shownElem.dataset.batch_id == thisBatchId) {
+                        this.setCurrentImage(shownElem.dataset.src, imgHolder.metadata, thisBatchId, shownElem.dataset.previewGrow == 'true');
+                    }
+                }
                 let overall = div ? div.querySelector('.image-preview-progress-overall') : null;
                 if (overall && data.gen_progress.overall_percent) {
                     imgHolder.overall_percent = data.gen_progress.overall_percent;

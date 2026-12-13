@@ -472,6 +472,12 @@ public abstract class ComfyUIAPIAbstractBackend : AbstractT2IBackend
                                 {
                                     // Sent early in the run by the OpenH3-IR node, so it must not count as the job finishing.
                                     RecordOpenH3IRPrompt(user_input, $"{brief[0]}");
+                                    // Resend the preview metadata so the brief shows while the video is still generating.
+                                    JObject previewExtra = user_input.BuildExtraDataJObject();
+                                    previewExtra["original_prompt"] ??= metadataObj["prompt"];
+                                    metadataObj["prompt"] = $"{brief[0]}";
+                                    previewMetadata = T2IParamInput.MetadataToString(new JObject() { ["sui_image_params"] = metadataObj, ["sui_extra_data"] = previewExtra });
+                                    yieldProgressUpdate();
                                     break;
                                 }
                                 nodesDone = expectedNodes;
