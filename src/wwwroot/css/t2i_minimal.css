@@ -1090,8 +1090,14 @@ body.t2i-minimal .alt-prompt-box {
 }
 body.t2i-minimal .alt-prompt-box .alt_prompt_textbox {
     display: block;
-    /* Keeps typed text clear of the counter. */
+}
+/* Keeps typed text clear of the counter. */
+body.t2i-minimal .alt-prompt-box .alt_prompt_textbox:not(:placeholder-shown) {
     padding-right: 64px;
+}
+/* An empty box shows no counter. */
+body.t2i-minimal .alt-prompt-box .alt_prompt_textbox:placeholder-shown + .alt-text-tokencount {
+    display: none;
 }
 body.t2i-minimal .alt-prompt-box .alt-text-tokencount {
     position: absolute;
