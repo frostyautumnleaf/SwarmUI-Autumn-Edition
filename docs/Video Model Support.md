@@ -586,6 +586,15 @@ Once installed, an `H3 Optimizations` group appears inside `Advanced Video` (swi
 
 These apply to the main model and also to H3 used as the video model of Image To Video. Not covered: the pack's `H3 VSA Attention (FastH3)` and `H3 AIMDO Residency Limiter` nodes (VSA-trained checkpoints and diagnostics only), and MiniMax H3 Image models.
 
+### MiniMax H3 Extender (Long Videos)
+
+With a MiniMax H3 model selected, click `Install H3 Extender` under `Advanced Video`, then switch on the `H3 Extender` group and set the total length.
+
+- The video is built clip by clip with [MiniMax H3 Extender](<https://github.com/tritant/ComfyUI_MiniMax_H3_Extender>), each clip continuing the previous one's motion. Use a Ref2VA model.
+- Steps, resolution, sampler, seed, LoRAs, and attached images/videos/audio apply. CFG and negative prompt do not. With no prompt images, the Init Image is used as `<Picture 1>`.
+- Optional per-clip prompts are separated by lines of `---`.
+- Pinned to a reviewed commit. Its RelayVSR, FaceRefine and Latent Refine options download extra models, and are left off by SwarmUI.
+
 ### MiniMax H3 OpenH3-IR
 
 [OpenH3-IR](<https://github.com/ruashots/open-h3-ir>) rewrites a plain prompt plus its references into the structured brief H3 is built to read. With a MiniMax H3 model selected, click `Install OpenH3-IR` under `Advanced Video`, then switch on the `OpenH3 IR` group.

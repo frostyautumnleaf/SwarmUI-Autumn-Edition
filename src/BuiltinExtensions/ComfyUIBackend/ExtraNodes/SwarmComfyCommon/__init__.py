@@ -1,6 +1,6 @@
 import os, folder_paths, traceback
 
-from . import SwarmBlending, SwarmImages, SwarmInternalUtil, SwarmKSampler, SwarmLoadImageB64, SwarmLoraLoader, SwarmMasks, SwarmSaveImageWS, SwarmTiling, SwarmExtractLora, SwarmUnsampler, SwarmLatents, SwarmInputNodes, SwarmTextHandling, SwarmText, SwarmReference, SwarmMath, SwarmSam2, SwarmAudio, SwarmVideo, SwarmModels, SwarmOpenH3IR
+from . import SwarmBlending, SwarmImages, SwarmInternalUtil, SwarmKSampler, SwarmLoadImageB64, SwarmLoraLoader, SwarmMasks, SwarmSaveImageWS, SwarmTiling, SwarmExtractLora, SwarmUnsampler, SwarmLatents, SwarmInputNodes, SwarmTextHandling, SwarmText, SwarmReference, SwarmMath, SwarmSam2, SwarmAudio, SwarmVideo, SwarmModels, SwarmOpenH3IR, SwarmSaveVideoFile
 
 WEB_DIRECTORY = "./web"
 
@@ -27,6 +27,7 @@ NODE_CLASS_MAPPINGS = (
     | SwarmVideo.NODE_CLASS_MAPPINGS
     | SwarmModels.NODE_CLASS_MAPPINGS
     | SwarmOpenH3IR.NODE_CLASS_MAPPINGS
+    | SwarmSaveVideoFile.NODE_CLASS_MAPPINGS
 )
 
 try:
