@@ -1409,6 +1409,8 @@ body.t2i-minimal .browser-fullcontent-container {
 }
 /* Give the bottom tab row some breathing room below. */
 body.t2i-minimal .t2i-bottom-bar .swarm-gen-tab-subnav {
+    /* The base theme draws a thick dark line under this row through an ID rule. */
+    border-bottom: none !important;
     flex-wrap: nowrap;
     overflow-x: auto;
     overflow-y: hidden;
