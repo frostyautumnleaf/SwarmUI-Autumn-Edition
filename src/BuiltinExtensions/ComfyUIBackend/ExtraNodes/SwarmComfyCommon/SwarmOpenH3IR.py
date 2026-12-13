@@ -161,8 +161,10 @@ def backend_profile() -> str:
 
 SHARED_ASK = ("First write one line 'SCENE: ...' with everything that must look the same in every clip: each subject's appearance, "
               "every object needed anywhere in the video (also ones only used later) and where it sits, the place, the lighting, the time of day, "
-              "and the visual style. Then write one line 'MUSIC: ...' describing one steady piece of background music that suits the whole video, "
-              "with no fade in or fade out.")
+              "and the visual style. Then write one line 'MUSIC: ...' for the background music only the audience hears, following the MiniMax H3 "
+              "guide: 1 to 3 English sentences about the instruments, speed, rhythm and changes in loudness. Do not use mood words or say what "
+              "the music should make anyone feel. It is repeated for every clip, so keep it steady, with no fade in or fade out. "
+              "Write 'MUSIC: N/A' if the video should have no music.")
 
 
 def ask_model(backend, ask: str, seed: int) -> str:
@@ -263,7 +265,9 @@ def clip_request(section: str, scene: str, music: str, previous: str, one_take: 
     if scene:
         lines.append("This is part of one longer continuous video. These details stay exactly the same all the way through, "
                      f"and objects listed here are present even before they are used: {scene}")
-    if music:
+    if music.upper().rstrip(".") == "N/A":
+        lines.append("There is no background music anywhere in the video.")
+    elif music:
         lines.append(f"The background music is the same throughout: {music}")
     if previous:
         lines.append("This clip starts at the exact moment the previous one ended. Carry on from the same positions and directions "
