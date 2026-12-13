@@ -989,6 +989,11 @@ function genInputs(delay_final = false) {
         if (advancedVideoGroup && !currentBackendFeatureSet.includes('frameinterps')) {
             advancedVideoGroup.append(createDiv(`video_install_frameinterps`, 'keep_group_visible', `<button class="basic-button" onclick="installFeatureById('frame_interpolation', 'video_install_frameinterps')">Install Frame Interpolation</button>`));
         }
+        if (advancedVideoGroup && !currentBackendFeatureSet.includes('openh3ir')) {
+            let irInstallDiv = createDiv(`video_install_openh3ir`, 'keep_group_visible', `<button class="basic-button" title="Installs OpenH3-IR, a local prompt compiler for MiniMax H3" onclick="installFeatureById('openh3ir', 'video_install_openh3ir')">Install OpenH3-IR</button>`);
+            irInstallDiv.style.display = currentBackendFeatureSet.includes('minimax_h3') ? '' : 'none';
+            advancedVideoGroup.append(irInstallDiv);
+        }
         if (advancedVideoGroup && !currentBackendFeatureSet.includes('h3_optimizations')) {
             // Only shown while a MiniMax H3 model is selected, see the 'minimax_h3' flag in reviseBackendFeatureSet and the visibility handling in hideUnsupportableParams.
             let h3InstallDiv = createDiv(`video_install_h3_optimizations`, 'keep_group_visible', `<button class="basic-button" title="Installs the H3-Optimizations ComfyUI nodes (memory and sparse attention optimizations for MiniMax H3)" onclick="installFeatureById('h3_optimizations', 'video_install_h3_optimizations')">Install H3 Optimizations</button>`);
@@ -1455,6 +1460,15 @@ function hideUnsupportableParams() {
     let videoFrameInterpInstallButton = document.getElementById('video_install_frameinterps');
     if (videoFrameInterpInstallButton && currentBackendFeatureSet.includes('frameinterps')) {
         videoFrameInterpInstallButton.remove();
+    }
+    let openH3IRInstallButton = document.getElementById('video_install_openh3ir');
+    if (openH3IRInstallButton) {
+        if (currentBackendFeatureSet.includes('openh3ir')) {
+            openH3IRInstallButton.remove();
+        }
+        else {
+            openH3IRInstallButton.style.display = currentBackendFeatureSet.includes('minimax_h3') ? '' : 'none';
+        }
     }
     let h3OptimizationsInstallButton = document.getElementById('video_install_h3_optimizations');
     if (h3OptimizationsInstallButton) {

@@ -71,6 +71,7 @@ public class ComfyUIBackendExtension : Extension
         ["TeaCacheForVidGen"] = "teacache",
         ["TeaCacheForImgGen"] = "teacache_oldvers",
         ["H3MemoryOptimization"] = "h3_optimizations",
+        ["OpenH3IRCompile"] = "openh3ir",
         ["OverrideCLIPDevice"] = "set_clip_device"
     };
 
@@ -128,6 +129,11 @@ public class ComfyUIBackendExtension : Extension
         {
             FeaturesSupported.UnionWith(["teacache"]);
             FeaturesDiscardIfNotFound.UnionWith(["teacache"]);
+        }
+        if (Directory.Exists($"{FilePath}DLNodes/ComfyUI-OpenH3-IR"))
+        {
+            FeaturesSupported.UnionWith(["openh3ir"]);
+            FeaturesDiscardIfNotFound.UnionWith(["openh3ir"]);
         }
         if (Directory.Exists($"{FilePath}DLNodes/H3-Optimizations"))
         {
@@ -696,6 +702,18 @@ public class ComfyUIBackendExtension : Extension
     /// <summary>Group for the optional H3-Optimizations custom nodes (MiniMax H3 only).</summary>
     public static T2IParamGroup GroupH3Optimizations;
 
+    /// <summary>Group for the OpenH3-IR prompt compiler (MiniMax H3 only).</summary>
+    public static T2IParamGroup GroupOpenH3IR;
+
+    /// <summary>String parameters for OpenH3-IR. 'OpenH3IRCreativity' is always sent when the group is enabled, so its presence marks the group as on.</summary>
+    public static T2IRegisteredParam<string> OpenH3IRLLMUrl, OpenH3IRLLMModel, OpenH3IRCreativity, OpenH3IREffort, OpenH3IRImageRole, OpenH3IRVideoRole, OpenH3IRAudioRole, OpenH3IRDirection;
+
+    /// <summary>If true, OpenH3-IR asks for no music.</summary>
+    public static T2IRegisteredParam<bool> OpenH3IRNoMusic;
+
+    /// <summary>Integer parameters for OpenH3-IR.</summary>
+    public static T2IRegisteredParam<int> OpenH3IRShots, OpenH3IRSeed;
+
     /// <summary>Parameters for the H3-Optimizations nodes. 'H3MemoryOptimization' and 'H3SparseAttention' are always sent when the group is enabled, so their presence marks the group as on.</summary>
     public static T2IRegisteredParam<bool> H3MemoryOptimization, H3SparseAttention, H3SparseDenserEarly;
 
@@ -954,6 +972,43 @@ public class ComfyUIBackendExtension : Extension
             ));
         UseSparseAttention = T2IParamTypes.Register<string>(new("Use Sparse Attention", "Apply block-sparse attention to speed up generation with large inputs (especially video model such as H3).\nSol-Attn (adaptive tau) (TODO: Explain this) a training-free adaptive threshold (good general default).\n'Top-K (SLA)' (TODO: Explain this)\n'VSA' is Video Sparse Attention, (TODO: Explain this) only for VSA trained models.",
             "None", IgnoreIf: "None", Group: T2IParamTypes.GroupAdvancedModelAddons, IsAdvanced: true, Toggleable: true, GetValues: (_) => ["None", "sol///Sol-Attn", "topk///Top-K (SLA)", "vsa///VSA"], OrderPriority: 42
+            ));
+        // ================================================ OpenH3-IR ================================================
+        GroupOpenH3IR = new T2IParamGroup("OpenH3 IR", Toggles: true, Open: false, OrderPriority: 39, Parent: T2IParamTypes.GroupAdvancedVideo,
+            Description: "Rewrites your prompt and attached references into the structured brief MiniMax H3 is built to read, using <a target=\"_blank\" href=\"https://github.com/ruashots/open-h3-ir\">OpenH3-IR</a>.\nNeeds a language model running on this machine (eg Ollama, LM Studio, llama.cpp), with vision support if you attach pictures or videos. Only local addresses are allowed.\nWrite @speaks(\"a line\") to lock exact dialogue.");
+        string irFlags = "openh3ir,minimax_h3";
+        OpenH3IRLLMUrl = T2IParamTypes.Register<string>(new("OpenH3 IR LLM URL", "OpenAI-compatible address of a language model on this machine, ending in /v1.\nOnly 127.0.0.1 / localhost are accepted.\nOllama uses http://127.0.0.1:11434/v1, LM Studio http://127.0.0.1:1234/v1.",
+            "http://127.0.0.1:11434/v1", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 1, DoNotPreview: true
+            ));
+        OpenH3IRLLMModel = T2IParamTypes.Register<string>(new("OpenH3 IR LLM Model", "Name of the model to use on that server.\nLeave empty if the server only has one model.",
+            "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2, DoNotPreview: true
+            ));
+        OpenH3IRCreativity = T2IParamTypes.Register<string>(new("OpenH3 IR Invention", "How much the writer adds where your prompt is silent.",
+            "balanced", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 3, DoNotPreview: true, GetValues: (_) => ["restrained", "balanced", "bold", "extreme"]
+            ));
+        OpenH3IRNoMusic = T2IParamTypes.Register<bool>(new("OpenH3 IR No Music", "If enabled, asks for no music. Ambient and physical sound can still be written.",
+            "false", IgnoreIf: "false", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 4, DoNotPreview: true
+            ));
+        OpenH3IRShots = T2IParamTypes.Register<int>(new("OpenH3 IR Shots", "Number of shots to cut the video into. 0 lets OpenH3-IR decide.",
+            "0", Min: 0, Max: 10, FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 5, DoNotPreview: true
+            ));
+        OpenH3IRImageRole = T2IParamTypes.Register<string>(new("OpenH3 IR Image Role", "What your attached prompt images are for.",
+            "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 6, DoNotPreview: true, GetValues: (_) => ["subject///Something in the shot", "environment///The setting", "style///A style to copy", "storyboard///Storyboard"]
+            ));
+        OpenH3IRVideoRole = T2IParamTypes.Register<string>(new("OpenH3 IR Video Role", "What your attached prompt videos are for.",
+            "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 7, IsAdvanced: true, DoNotPreview: true, GetValues: (_) => ["subject///Copy what is in it", "structure///Copy how it is shot", "edit_source///Edit it", "continuation_source///Carry on from it"]
+            ));
+        OpenH3IRAudioRole = T2IParamTypes.Register<string>(new("OpenH3 IR Audio Role", "What your attached prompt audio is for.",
+            "bgm", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 8, IsAdvanced: true, DoNotPreview: true, GetValues: (_) => ["bgm///Play it", "music_style///Match its style", "beat_reference///Cut to its beat", "sfx///Sound effect", "voice_timbre///Voice to match"]
+            ));
+        OpenH3IREffort = T2IParamTypes.Register<string>(new("OpenH3 IR Effort", "How much work the language model is asked to spend writing the brief.",
+            "standard", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 9, IsAdvanced: true, DoNotPreview: true, GetValues: (_) => ["fast", "standard", "max"]
+            ));
+        OpenH3IRSeed = T2IParamTypes.Register<int>(new("OpenH3 IR Brief Seed", "Changes how the brief is written, not the sampler seed.",
+            "7", Min: 0, Max: int.MaxValue, FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 10, IsAdvanced: true, DoNotPreview: true
+            ));
+        OpenH3IRDirection = T2IParamTypes.Register<string>(new("OpenH3 IR Direction", "Optional standing direction for camera, lighting, pacing, performance, sound and music, in your own words.",
+            "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 11, IsAdvanced: true, Toggleable: true, DoNotPreview: true
             ));
         // ================================================ H3 Optimizations ================================================
         GroupH3Optimizations = new T2IParamGroup("H3 Optimizations", Toggles: true, Open: false, OrderPriority: 40, Parent: T2IParamTypes.GroupAdvancedVideo,
