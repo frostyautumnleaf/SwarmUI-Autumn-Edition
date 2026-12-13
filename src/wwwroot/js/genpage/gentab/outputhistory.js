@@ -169,6 +169,7 @@ function buttonsForImage(fullsrc, src, metadata, isCurrentImage = false) {
     if (permissions.hasPermission('user_delete_image') && !isDataImage) {
         buttons.push({
             label: 'Delete',
+            className: ' sui-danger-button',
             title: 'Deletes this image from the server.',
             onclick: (e) => {
                 if (!uiImprover.lastShift && getUserSetting('ui.checkifsurebeforedelete', true) && !confirm('Are you sure you want to delete this image?\nHold shift to bypass.')) {
@@ -281,7 +282,9 @@ function describeOutputFile(image) {
     }
     let detail_list = [escapeHtml(image.data.name), formattedMetadata.replaceAll('<br>', '&emsp;')];
     let aspectRatio = parsedMeta.sui_image_params?.width && parsedMeta.sui_image_params?.height ? parsedMeta.sui_image_params.width / parsedMeta.sui_image_params.height : null;
-    return { name, description, buttons, 'image': imageSrc, 'dragimage': dragImage, className: parsedMeta.is_starred ? 'image-block-starred' : '', searchable, display: name, detail_list, aspectRatio };
+    let slash = name.lastIndexOf('/');
+    let card = { title: name.substring(slash + 1), path: name.substring(0, Math.max(slash, 0)), text: formattedMetadata };
+    return { name, description, card, buttons, 'image': imageSrc, 'dragimage': dragImage, className: parsedMeta.is_starred ? 'image-block-starred' : '', searchable, display: name, detail_list, aspectRatio };
 }
 
 function selectOutputInHistory(image, div) {

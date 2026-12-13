@@ -189,7 +189,7 @@ class LoraHelper {
                     descblock.style.maxHeight = '15rem';
                     descblock.style.overflowY = isClick ? 'auto' : 'hidden';
                     descblock.style.scrollbarWidth = 'thin';
-                    descblock.innerHTML = desc.description;
+                    descblock.innerHTML = desc.card ? buildCardHtml(desc.card) : desc.description;
                     popup.dataset.loraName = lora.name;
                     popup.dataset.isClick = isClick;
                     popup.style.position = 'fixed';

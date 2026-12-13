@@ -665,6 +665,7 @@ class ModelBrowserWrapper {
 
     describeModel(model) {
         let description = '';
+        let card = null;
         let buttons = [];
         let detail_list = [escapeHtml(model.data.name)];
         if (this.subType == 'Stable-Diffusion') {
@@ -776,11 +777,12 @@ class ModelBrowserWrapper {
             let raw = model.data.raw;
             detail_list.push(escapeHtml(raw).trim().replaceAll('\n', '').replaceAll('<br>', '<span class="browser-details-list-entry-text-separator">, </span>'));
             description = `<span class="wildcard_title">${escapeHtml(name)}</span><br>${escapeHtml(raw)}`;
+            card = { title: name.substring(name.lastIndexOf('/') + 1), path: name, text: escapeHtml(raw) };
             let match = wildcardHelpers.matchWildcard(this.promptBox.value, model.data.name);
             let isSelected = match && match.length > 0;
             let className = isSelected ? 'model-selected' : '';
             let searchable = `${model.data.name}, ${name}, ${raw}`;
-            let result = { name, description, buttons, className, searchable, 'image': model.data.image, display, detail_list };
+            let result = { name, description, card, buttons, className, searchable, 'image': model.data.image, display, detail_list };
             for (let callback of this.modelDescribeCallbacks) {
                 callback(result, model);
             }
@@ -822,6 +824,35 @@ class ModelBrowserWrapper {
                 searchableAdded += `, Linked Presets: ${linkedPresets.join(', ')}`;
             }
             description = `<span class="model_filename">${isStarred ? 'Starred: ' : ''}${escapeHtml(display)}</span><br>${getLine("Title", model.data.title)}${getOptLine("Author", model.data.author)}${getLine("Type", model.data.class)}${interject}${getOptLine('Trigger Phrase', model.data.trigger_phrase)}${getOptLine("Linked Presets", linkedPresets.join(', '))}${getOptLine('Usage Hint', model.data.usage_hint)}${getLine("Description", model.data.description)}<br>`;
+            let loraWeight = this.subType == 'LoRA' && model.data.lora_default_weight ? `Weight ${model.data.lora_default_weight}` : null;
+            let loraConfinement = this.subType == 'LoRA' && model.data.lora_default_confinement ? loraHelper.confinementNames[model.data.lora_default_confinement] : null;
+            let hasResolution = (this.subType == 'LoRA' || this.subType == 'Stable-Diffusion') && !helperData?.modelClass?.compatClass?.isAudioModel;
+            let notes = [];
+            if (!isCorrect && this.subType != 'Stable-Diffusion') {
+                notes.push('Incompatible with current model');
+            }
+            if (!model.data.local) {
+                notes.push('Only available on some backends');
+            }
+            card = {
+                title: model.data.title || name,
+                path: display,
+                chips: [
+                    isStarred ? { label: '\u2605 Starred', kind: 'star' } : null,
+                    { label: model.data.class, kind: 'type' },
+                    hasResolution ? { label: `${model.data.standard_width}\u00d7${model.data.standard_height}` } : null,
+                    { label: model.data.author },
+                    { label: loraWeight },
+                    { label: loraConfinement }
+                ],
+                note: notes.join('<br>'),
+                facts: [
+                    ['Trigger', model.data.trigger_phrase ? this.formatTriggerPhrases(model.data.trigger_phrase) : null],
+                    ['Presets', escapeHtml(linkedPresets.join(', '))],
+                    ['Hint', model.data.usage_hint ? safeHtmlOnly(model.data.usage_hint) : null]
+                ],
+                text: model.data.description ? safeHtmlOnly(model.data.description) : ''
+            };
             let cleanForDetails = (val) => val == null ? '(Unset)' : safeHtmlOnly(val).replaceAll('<br>', '&emsp;');
             detail_list.push(cleanForDetails(model.data.title), cleanForDetails(model.data.class), cleanForDetails(model.data.usage_hint ?? model.data.trigger_phrase), cleanForDetails(model.data.description));
             if (model.data.local && permissions.hasPermission('edit_model_metadata')) {
@@ -841,10 +872,11 @@ class ModelBrowserWrapper {
         else {
             description = `${escapeHtml(name)}<br>(Metadata only available for 'safetensors' models.)<br><b>WARNING:</b> 'ckpt' pickle files can contain malicious code! Use with caution.<br>`;
             detail_list.push(`(Metadata only available for 'safetensors' models.)`, `<b>WARNING:</b> 'ckpt' pickle files can contain malicious code! Use with caution.`);
+            card = { title: name, path: display, note: `'ckpt' pickle files can contain malicious code! Use with caution.`, text: `Metadata is only available for 'safetensors' models.` };
         }
         let className = this.getClassFor(model, isCorrect);
         let searchable = `${model.data.name}, ${searchableAdded}, ${model.data.license}, ${model.data.architecture||'no-arch'}, ${model.data.usage_hint}, ${model.data.trigger_phrase}, ${model.data.merged_from}, ${model.data.tags}`;
-        let result = { name, description, buttons, 'image': model.data.preview_image, className, searchable, display, detail_list };
+        let result = { name, description, card, buttons, 'image': model.data.preview_image, className, searchable, display, detail_list };
         for (let callback of this.modelDescribeCallbacks) {
             callback(result, model);
         }

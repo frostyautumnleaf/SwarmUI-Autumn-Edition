@@ -1465,7 +1465,7 @@ function comfyDescribeWorkflowForBrowser(workflow) {
             }
         }
     ];
-    return { name: workflow.name, description: `<b>${escapeHtmlNoBr(workflow.name)}</b><br>${safeHtmlOnly(workflow.data.description ?? "")}`, image: workflow.data.image, buttons: buttons, className: '', searchable: `${workflow.name}\n${workflow.description}` };
+    return { name: workflow.name, description: `<b>${escapeHtmlNoBr(workflow.name)}</b><br>${safeHtmlOnly(workflow.data.description ?? "")}`, card: { title: workflow.name.substring(workflow.name.lastIndexOf('/') + 1), path: workflow.name, text: safeHtmlOnly(workflow.data.description ?? "") }, image: workflow.data.image, buttons: buttons, className: '', searchable: `${workflow.name}\n${workflow.description}` };
 }
 
 function comfySelectWorkflowForBrowser(workflow) {

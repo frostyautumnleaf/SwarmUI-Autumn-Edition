@@ -724,8 +724,17 @@ function autoNumberWidth(elem) {
     span.remove();
 }
 
+/**
+ * Builds the '?' help popup: a title with an optional type label, the description, then anything extra.
+ * 'titleHtml', 'textHtml', and 'extraHtml' must already be safe HTML.
+ */
+function makeInfoPopover(id, titleHtml, type, textHtml, extraHtml = '') {
+    let typeHtml = type ? `<span class="sui-tip-type">${escapeHtml(type)}</span>` : '';
+    return `<div class="sui-popover sui-info-popover" id="popover_${id}"><div class="sui-tip-head">${titleHtml}${typeHtml}</div><div class="sui-tip-text">${textHtml}</div>${extraHtml}</div>`;
+}
+
 function makeGenericPopover(id, name, type, description, example) {
-    return `<div class="sui-popover sui-info-popover" id="popover_${id}"><b>${escapeHtml(name)}</b> (${type}):<br>&emsp;${safeHtmlOnly(description)}${example}</div>`;
+    return makeInfoPopover(id, `<b>${escapeHtml(name)}</b>`, type, safeHtmlOnly(description), example);
 }
 
 let popoverHoverTimer = null;

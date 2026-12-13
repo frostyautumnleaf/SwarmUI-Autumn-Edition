@@ -749,3 +749,116 @@ function doNoticePopover(text, className, targetX = mouseX, targetY = mouseY) {
         }, 1500);
     }, 1000);
 }
+
+/**
+ * Themed replacement for the browser's own hover tooltips, on the Generate page.
+ * Any element's 'title' works as before. An element with 'data-sui-tip' and a 'suiTipHtml' function shows that HTML instead.
+ */
+class HoverTipHandler {
+    constructor() {
+        this.target = null;
+        this.timer = null;
+        this.tip = null;
+        this.mouseX = 0;
+        this.mouseY = 0;
+        document.addEventListener('pointerover', (e) => this.enter(e), true);
+        document.addEventListener('pointerout', (e) => {
+            if (this.target && !this.target.contains(e.relatedTarget)) {
+                this.leave();
+            }
+        }, true);
+        document.addEventListener('pointermove', (e) => {
+            this.mouseX = e.clientX;
+            this.mouseY = e.clientY;
+            if (this.target && !this.target.isConnected) {
+                this.leave();
+            }
+        }, true);
+        for (let type of ['pointerdown', 'wheel', 'keydown']) {
+            document.addEventListener(type, () => this.hide(), { capture: true, passive: true });
+        }
+    }
+
+    /** Moves an element's title aside, so the browser doesn't also draw its own tooltip. */
+    takeTitle(elem) {
+        if (elem.hasAttribute('title')) {
+            elem.dataset.suiTitle = elem.getAttribute('title');
+            elem.removeAttribute('title');
+        }
+    }
+
+    enter(e) {
+        if (e.pointerType == 'touch' || !document.body.classList.contains('t2i-minimal')) {
+            return;
+        }
+        let elem = e.target.closest ? e.target.closest('[title], [data-sui-title], [data-sui-tip]') : null;
+        if (elem && elem == this.target) {
+            this.takeTitle(elem);
+            return;
+        }
+        this.leave();
+        if (!elem) {
+            return;
+        }
+        this.target = elem;
+        this.takeTitle(elem);
+        this.mouseX = e.clientX;
+        this.mouseY = e.clientY;
+        this.timer = setTimeout(() => this.show(), 450);
+    }
+
+    show() {
+        let elem = this.target;
+        if (!elem || !elem.isConnected) {
+            return;
+        }
+        let html = elem.suiTipHtml ? elem.suiTipHtml() : null;
+        let text = elem.dataset.suiTitle;
+        if (!html && !text) {
+            return;
+        }
+        if (!this.tip) {
+            this.tip = createDiv(null, 'sui-hover-tip');
+            document.body.appendChild(this.tip);
+        }
+        this.tip.classList.toggle('sui-hover-tip-rich', !!html);
+        if (html) {
+            this.tip.innerHTML = html;
+        }
+        else {
+            this.tip.textContent = text;
+        }
+        this.tip.style.left = '0px';
+        this.tip.style.top = '0px';
+        this.tip.classList.add('sui-hover-tip-visible');
+        let x = Math.max(8, Math.min(this.mouseX + 14, window.innerWidth - this.tip.offsetWidth - 8));
+        let y = this.mouseY + 20;
+        if (y + this.tip.offsetHeight > window.innerHeight - 8) {
+            y = Math.max(8, this.mouseY - this.tip.offsetHeight - 12);
+        }
+        this.tip.style.left = `${x}px`;
+        this.tip.style.top = `${y}px`;
+    }
+
+    hide() {
+        clearTimeout(this.timer);
+        if (this.tip) {
+            this.tip.classList.remove('sui-hover-tip-visible');
+        }
+    }
+
+    /** Hides the popup and hands the element its title back. */
+    leave() {
+        this.hide();
+        let elem = this.target;
+        this.target = null;
+        if (elem && elem.dataset.suiTitle != undefined) {
+            if (!elem.hasAttribute('title')) {
+                elem.setAttribute('title', elem.dataset.suiTitle);
+            }
+            delete elem.dataset.suiTitle;
+        }
+    }
+}
+
+let hoverTips = new HoverTipHandler();

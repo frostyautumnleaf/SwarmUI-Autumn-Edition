@@ -654,7 +654,14 @@ function describePreset(preset) {
         }
     });
     let detail_list = displayParams.map(p => escapeHtmlNoBr(p.value).replaceAll('\n', '&emsp;'));
-    return { name, description: escapeHtml(description), buttons, 'image': preset.data.preview_image, className, searchable, detail_list };
+    let card = {
+        title: name,
+        path: preset.data.title,
+        chips: [preset.data.is_starred ? { label: '\u2605 Starred', kind: 'star' } : null],
+        text: preset.data.description ? escapeHtml(preset.data.description) : '',
+        facts: Object.entries(preset.data.param_map).map(([key, value]) => [key, escapeHtmlNoBr(`${value}`)])
+    };
+    return { name, description: escapeHtml(description), card, buttons, 'image': preset.data.preview_image, className, searchable, detail_list };
 }
 
 function selectPreset(preset) {

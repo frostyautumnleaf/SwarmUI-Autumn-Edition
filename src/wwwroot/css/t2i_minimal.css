@@ -226,6 +226,22 @@ body.t2i-minimal > .nav-tabs::before {
     /* Autumn leaf mark. */
     background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fbbf24'/%3E%3Cstop offset='0.55' stop-color='%23f97316'/%3E%3Cstop offset='1' stop-color='%23dc2626'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M20.5 3.5C11 3.5 4 8.3 4 15.2c0 1.7.5 3.1 1.4 4.3C7 17.2 9.7 14.4 13.6 12.6 10.4 15.2 8.3 18.2 7.3 20.7c1 .5 2.1.8 3.4.8 6.8 0 10.4-7.6 9.8-18z' fill='url(%23g)'/%3E%3Cpath d='M5.4 19.5C8 14.8 12 12 16.5 9.5' fill='none' stroke='%237c2d12' stroke-opacity='0.55' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat 0 50% / 15px 15px;
 }
+/* Credit line under the name. The name makes room for it below itself, so the two sit centred together. */
+body.t2i-minimal > .nav-tabs::before {
+    padding-bottom: 13px;
+    background-position: 0 calc(50% - 6.5px);
+}
+body.t2i-minimal > .nav-tabs::after {
+    content: 'SwarmUI by mcmonkey4eva';
+    position: absolute;
+    top: calc(50% + 3px);
+    left: 42px;
+    color: var(--t2i-text-3);
+    font-size: 10px;
+    line-height: 13px;
+    white-space: nowrap;
+    pointer-events: none;
+}
 body.t2i-minimal .nav-tabs .nav-link {
     color: var(--t2i-text-2);
     background: transparent;
@@ -899,7 +915,12 @@ body.t2i-minimal .t2i-jobs-eta {
         width: 22px;
         height: 22px;
         padding-left: 0;
+        padding-bottom: 0;
         margin-right: 8px;
+        background-position: 0 50%;
+    }
+    body.t2i-minimal > .nav-tabs::after {
+        display: none;
     }
     body.t2i-minimal > .nav-tabs .nav-link {
         padding: 7px 8px;
@@ -1460,6 +1481,159 @@ body.t2i-minimal .current_model_view {
 body.t2i-minimal .path-list-part {
     border-bottom-color: var(--t2i-text-3);
 }
+/* ---------- Browser toolbar (history, presets, models, ...) ---------- */
+
+body.t2i-minimal .browser-header-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    position: relative;
+    box-sizing: border-box;
+    min-height: 0;
+    padding: 7px 0 8px;
+    color: var(--t2i-text-2);
+    font-size: 12px;
+}
+/* Lets the buttons and each tab's own extras wrap along with the rest of the row. */
+body.t2i-minimal .browser-header-buttons {
+    display: contents;
+}
+body.t2i-minimal .browser-header-bar select,
+body.t2i-minimal .browser-header-bar .refresh-button,
+body.t2i-minimal .browser-header-bar .basic-button,
+body.t2i-minimal .browser-header-bar .browser-depth-field,
+body.t2i-minimal .browser-header-bar .bottom_filter input {
+    box-sizing: border-box;
+    height: 28px;
+    margin: 0;
+    border: 1px solid var(--t2i-line);
+    border-radius: 8px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text);
+    font-size: 12px;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+body.t2i-minimal .browser-header-bar select {
+    padding: 0 6px;
+}
+body.t2i-minimal .browser-header-bar select:hover,
+body.t2i-minimal .browser-header-bar .refresh-button:hover:not(:disabled),
+body.t2i-minimal .browser-header-bar .basic-button:hover,
+body.t2i-minimal .browser-header-bar .bottom_filter input:hover {
+    background-color: var(--t2i-field-hover);
+    border-color: var(--t2i-line-strong);
+}
+body.t2i-minimal .browser-header-bar .refresh-button,
+body.t2i-minimal .browser-header-bar .basic-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    padding: 0 9px;
+}
+body.t2i-minimal .browser-header-bar .refresh-button:disabled {
+    opacity: 0.35;
+}
+body.t2i-minimal .browser-header-bar .browser-depth-field {
+    display: inline-flex;
+    align-items: center;
+    padding: 0 3px 0 10px;
+    color: var(--t2i-text-3);
+}
+body.t2i-minimal .browser-header-bar .depth-number-input {
+    width: 2.8rem;
+    height: 22px;
+    margin-left: 4px;
+    padding: 0 2px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--t2i-text);
+    text-align: center;
+}
+body.t2i-minimal .browser-header-bar .input_filter_container.bottom_filter {
+    display: flex;
+    flex: 1 1 10rem;
+    max-width: 22rem;
+}
+body.t2i-minimal .browser-header-bar .bottom_filter input {
+    width: 100%;
+    padding: 0 26px 0 10px;
+}
+body.t2i-minimal .browser-header-bar .clear_input_icon.bottom_filter {
+    top: 50%;
+    right: 9px;
+    transform: translateY(-50%);
+    color: var(--t2i-text-3);
+}
+body.t2i-minimal .browser-header-bar label {
+    margin: 0 -1px 0 6px;
+    color: var(--t2i-text-3);
+}
+/* The tabs' on/off options read as pills that light up when on. */
+body.t2i-minimal .browser-header-bar input[type="checkbox"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    opacity: 0;
+}
+body.t2i-minimal .browser-header-bar input[type="checkbox"] + label {
+    display: inline-flex;
+    align-items: center;
+    box-sizing: border-box;
+    height: 28px;
+    margin: 0;
+    padding: 0 12px;
+    border: 1px solid var(--t2i-line);
+    border-radius: 999px;
+    color: var(--t2i-text-3);
+    cursor: pointer;
+    user-select: none;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+body.t2i-minimal .browser-header-bar input[type="checkbox"] + label:hover {
+    background-color: var(--t2i-field-hover);
+    color: var(--t2i-text);
+}
+body.t2i-minimal .browser-header-bar input[type="checkbox"]:checked + label {
+    border-color: color-mix(in srgb, var(--t2i-accent) 55%, transparent);
+    background-color: color-mix(in srgb, var(--t2i-accent) 18%, transparent);
+    color: var(--t2i-text);
+}
+body.t2i-minimal .browser-header-bar input[type="checkbox"]:focus-visible + label {
+    outline: 2px solid var(--t2i-ring);
+    outline-offset: 1px;
+}
+body.t2i-minimal .browser-path {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    color: var(--t2i-text-3);
+}
+body.t2i-minimal .browser-path .path-list-part {
+    margin: 0 1px;
+    padding: 2px 6px;
+    border: none;
+    border-radius: 6px;
+    color: var(--t2i-text-2);
+}
+body.t2i-minimal .browser-path .path-list-part:hover {
+    background-color: var(--t2i-field-hover);
+    color: var(--t2i-text);
+}
+body.t2i-minimal .browser-header-count {
+    margin-left: auto;
+    padding: 0 9px;
+    border-radius: 999px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text-3);
+    font-size: 11px;
+    line-height: 20px;
+    opacity: 1;
+}
+
 /* The folder tree and the file area inside the browsers sit directly on the bottom panel instead of on their own dark fills. */
 body.t2i-minimal .browser-folder-tree-container,
 body.t2i-minimal .browser-fullcontent-container {
@@ -1500,14 +1674,154 @@ body.t2i-minimal .browser_container {
     background-color: transparent;
     padding: 12px 14px;
 }
+/* Cards (models, LoRAs, VAEs, wildcards, presets, history, ...): the picture runs to the card's edges and the details sit beside it. */
 body.t2i-minimal .model-block {
+    --sui-card-height: 10rem;
+    display: inline-flex;
+    box-sizing: border-box;
+    height: var(--sui-card-height);
+    margin: 0.3rem;
+    white-space: normal;
     background-color: var(--t2i-field);
     border: 1px solid var(--t2i-line);
-    border-radius: var(--t2i-radius-md);
+    border-radius: 12px;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
 }
-body.t2i-minimal .model-block:hover,
-body.t2i-minimal .model-selected {
-    border-color: var(--box-selected-border-stronger) !important;
+body.t2i-minimal .model-block-small {
+    --sui-card-height: 8rem;
+    margin: 0.2rem;
+}
+body.t2i-minimal .model-block-big {
+    --sui-card-height: 15rem;
+}
+body.t2i-minimal .model-block:hover {
+    background-color: var(--t2i-field-hover);
+    border-color: var(--t2i-line-strong);
+}
+body.t2i-minimal .model-block.model-loaded {
+    border-color: color-mix(in srgb, var(--t2i-accent) 35%, transparent);
+}
+body.t2i-minimal .model-block.model-selected,
+body.t2i-minimal .model-block.preset-block-selected {
+    background: color-mix(in srgb, var(--t2i-accent) 10%, transparent) !important;
+    border-color: var(--t2i-accent) !important;
+    box-shadow: 0 0 0 1px var(--t2i-accent);
+}
+body.t2i-minimal .model-block > img,
+body.t2i-minimal .model-block > video {
+    flex: 0 0 auto;
+    width: calc(var(--sui-card-height) - 2px);
+    height: 100%;
+    max-height: none;
+    margin: 0;
+    border: none;
+    object-fit: cover;
+    background-color: var(--t2i-field);
+}
+body.t2i-minimal .model-block > img:hover {
+    border: none;
+    filter: brightness(1.12);
+}
+body.t2i-minimal .model-block .model-descblock {
+    flex: 1;
+    box-sizing: border-box;
+    width: auto;
+    min-width: 0;
+    height: 100%;
+    padding: 10px 12px;
+    scrollbar-gutter: auto;
+    scrollbar-width: thin;
+    color: var(--t2i-text-2);
+    font-size: 12px;
+    line-height: 1.45;
+    outline: none;
+}
+/* Fade text that runs past the bottom, until the card is clicked and can scroll. */
+body.t2i-minimal .model-block .model-descblock:not(:focus) {
+    mask-image: linear-gradient(to bottom, black calc(100% - 20px), transparent);
+}
+body.t2i-minimal .sui-card-title,
+body.t2i-minimal .wildcard_title {
+    padding-right: 26px;
+    color: var(--t2i-text);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.35;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body.t2i-minimal .sui-card-path {
+    color: var(--t2i-text-3);
+    font-size: 11px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body.t2i-minimal .sui-card-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+body.t2i-minimal .sui-card-chip {
+    max-width: 100%;
+    padding: 0 8px;
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 999px;
+    color: var(--t2i-text-2);
+    font-size: 10.5px;
+    font-weight: 500;
+    line-height: 17px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+body.t2i-minimal .sui-card-chip-type {
+    border-color: transparent;
+    background-color: color-mix(in srgb, var(--t2i-accent) 22%, transparent);
+    color: var(--t2i-text);
+}
+body.t2i-minimal .sui-card-chip-star {
+    border-color: color-mix(in srgb, var(--star) 55%, transparent);
+    color: var(--star);
+}
+body.t2i-minimal .sui-card-note {
+    margin-top: 6px;
+    color: #fda4af;
+    font-weight: 600;
+}
+body.t2i-minimal .sui-card-fact {
+    margin-top: 4px;
+    overflow-wrap: anywhere;
+}
+body.t2i-minimal .sui-card-label {
+    margin-right: 4px;
+    color: var(--t2i-text-3);
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+body.t2i-minimal .sui-card-text {
+    margin-top: 6px;
+}
+body.t2i-minimal .model-block .model-block-menu-button {
+    top: 6px;
+    right: 6px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 7px;
+    font-size: 13px;
+    line-height: 22px;
+    text-align: center;
+    color: var(--t2i-text-2);
+    background-color: color-mix(in srgb, var(--t2i-card-solid) 80%, transparent);
+    opacity: 0.55;
+}
+body.t2i-minimal .model-block:hover .model-block-menu-button {
+    opacity: 1;
 }
 
 /* ---------- Popovers, modals and menus ---------- */
@@ -1520,6 +1834,58 @@ body.t2i-minimal .sui_popover_model {
     box-shadow: none;
     padding: 6px;
     color: var(--t2i-text);
+}
+/* The '?' help popups. */
+body.t2i-minimal .sui-info-popover {
+    box-sizing: border-box;
+    max-width: min(25rem, calc(100vw - 20px));
+    padding: 12px 14px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    color: var(--t2i-text-2);
+    font-size: 12.5px;
+    line-height: 1.55;
+}
+body.t2i-minimal .sui-tip-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid var(--t2i-line);
+    color: var(--t2i-text);
+    font-size: 13px;
+}
+body.t2i-minimal .sui-tip-head b {
+    font-weight: 600;
+}
+body.t2i-minimal .sui-tip-type {
+    flex: 0 0 auto;
+    padding: 0 7px;
+    border-radius: 999px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text-3);
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 17px;
+    text-transform: uppercase;
+}
+body.t2i-minimal .sui-info-popover a {
+    color: var(--t2i-accent);
+    text-underline-offset: 2px;
+}
+body.t2i-minimal .sui-tip-examples {
+    margin-top: 10px;
+    color: var(--t2i-text-3);
+}
+body.t2i-minimal .sui-info-popover code {
+    padding: 1px 6px;
+    border-radius: 5px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text);
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
 }
 body.t2i-minimal .sui_popover_model_button {
     border-radius: 7px;
@@ -1551,6 +1917,680 @@ body.t2i-minimal .modal-header,
 body.t2i-minimal .modal-footer {
     border-color: var(--t2i-line);
 }
+/* ---------- Hover popups ---------- */
+
+body.t2i-minimal .sui-hover-tip {
+    display: none;
+    position: fixed;
+    z-index: 100000;
+    box-sizing: border-box;
+    max-width: min(24rem, calc(100vw - 16px));
+    max-height: 60vh;
+    overflow: hidden;
+    padding: 7px 11px;
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 10px;
+    background-color: var(--t2i-card-solid);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    color: var(--t2i-text);
+    font-family: var(--t2i-font);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+}
+body.t2i-minimal .sui-hover-tip-visible {
+    display: block;
+    animation: sui-hover-tip-in 0.12s ease-out;
+}
+@keyframes sui-hover-tip-in {
+    from {
+        opacity: 0;
+        transform: translateY(3px);
+    }
+}
+/* History and model entries: the same parts a card shows. */
+body.t2i-minimal .sui-hover-tip-rich {
+    width: 24rem;
+    padding: 12px 14px;
+    color: var(--t2i-text-2);
+    white-space: normal;
+}
+body.t2i-minimal .sui-hover-tip .sui-card-title,
+body.t2i-minimal .sui-hover-tip .sui-card-path {
+    padding-right: 0;
+    white-space: normal;
+}
+body.t2i-minimal .sui-hover-tip button,
+body.t2i-minimal .sui-hover-tip .trigger-phrase-copy-button {
+    display: none;
+}
+/* Generation settings read as separate chips; the commas between them are only needed as plain text. */
+body.t2i-minimal .sui-card-text:has(.param_view_block) {
+    font-size: 0;
+    line-height: 0;
+}
+body.t2i-minimal .sui-card-text .param_view_block {
+    margin: 0 4px 4px 0;
+    padding: 1px 7px;
+    border: 1px solid var(--t2i-line);
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.6;
+}
+
+/* A long prompt fades out rather than being cut mid-line. */
+body.t2i-minimal .sui-hover-tip-rich .sui-card-text {
+    max-height: 18em;
+    overflow: hidden;
+}
+body.t2i-minimal .sui-hover-tip-rich .sui-card-text:has(.param_view_block) {
+    max-height: 17rem;
+    mask-image: linear-gradient(to bottom, black calc(100% - 32px), transparent);
+}
+
+/* ---------- Error popup ---------- */
+
+body.t2i-minimal .center-toast.toast-error-box {
+    /* Above the full view, so an error raised from there can be seen. */
+    z-index: 2000;
+    top: 64px;
+    animation: sui-error-in 0.18s ease-out;
+}
+@keyframes sui-error-in {
+    from {
+        opacity: 0;
+        translate: 0 -10px;
+    }
+}
+body.t2i-minimal .toast-error-box .toast {
+    width: min(27rem, calc(100vw - 24px));
+    overflow: hidden;
+    border: 1px solid rgba(244, 63, 94, 0.45);
+    border-radius: 14px;
+    background-color: var(--t2i-card-solid);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+    font-family: var(--t2i-font);
+}
+body.t2i-minimal .toast-error-box .toast-header {
+    gap: 10px;
+    padding: 12px 12px 2px 14px;
+    border: none;
+    background: transparent;
+    color: var(--t2i-text);
+    font-size: 13.5px;
+}
+body.t2i-minimal .toast-error-box .toast-header::before {
+    content: '!';
+    flex: 0 0 auto;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background-color: rgba(244, 63, 94, 0.18);
+    color: #fb7185;
+    font-size: 13px;
+    font-weight: 800;
+    line-height: 22px;
+    text-align: center;
+}
+body.t2i-minimal .toast-error-box .toast-header .btn-close {
+    width: 10px;
+    height: 10px;
+    padding: 7px;
+    margin: 0 !important;
+    border-radius: 7px;
+    background-size: 10px;
+}
+body.t2i-minimal .toast-error-box .toast-header .btn-close:hover {
+    background-color: var(--t2i-field-hover);
+}
+body.t2i-minimal .toast-error-box .toast-body {
+    max-height: 50vh;
+    overflow-y: auto;
+    padding: 2px 16px 14px 46px;
+    color: var(--t2i-text-2);
+    font-size: 13px;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Comfy Workflow tab: floating Swarm menu ---------- */
+
+body.t2i-minimal .comfy_workflow_buttons_actual {
+    padding: 8px;
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 14px;
+    background-color: var(--t2i-card-solid);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+    font-size: 12px;
+}
+/* Three columns of two: use and import, save and browse, then the two dropdowns. */
+body.t2i-minimal .comfy_workflow_buttons_actual > div:first-child {
+    display: grid;
+    grid-template-columns: auto auto 9.5rem;
+    gap: 6px;
+}
+body.t2i-minimal .comfy_workflow_buttons_left,
+body.t2i-minimal .comfy_workflow_buttons_right,
+body.t2i-minimal .comfy-second-button-row {
+    display: contents;
+}
+body.t2i-minimal .comfy_workflow_buttons_right br {
+    display: none;
+}
+body.t2i-minimal .comfy_workflow_buttons_actual .basic-button,
+body.t2i-minimal .comfy_workflow_buttons_actual select {
+    box-sizing: border-box;
+    width: 100% !important;
+    height: 29px;
+    margin: 0;
+    padding: 0 10px;
+    border: 1px solid var(--t2i-line);
+    border-radius: 8px;
+    font-size: 12px;
+    line-height: 27px;
+    white-space: nowrap !important;
+}
+body.t2i-minimal .comfy_workflow_buttons_actual select {
+    float: none;
+    padding: 0 6px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text);
+    text-align: left;
+}
+body.t2i-minimal .comfy_multigpu,
+body.t2i-minimal .comfy_quickload {
+    font-size: 12px;
+}
+body.t2i-minimal .comfy_workflow_buttons_left > button {
+    grid-area: 1 / 1;
+    border-color: color-mix(in srgb, var(--t2i-accent) 60%, transparent);
+    background-color: color-mix(in srgb, var(--t2i-accent) 28%, transparent);
+    color: var(--t2i-text);
+    font-weight: 600;
+}
+body.t2i-minimal .comfy_workflow_buttons_left > button:hover {
+    background-color: color-mix(in srgb, var(--t2i-accent) 45%, transparent);
+}
+body.t2i-minimal .comfy-left-button {
+    float: none;
+    grid-area: 2 / 1;
+}
+body.t2i-minimal .comfy_workflow_buttons_right > button:first-of-type {
+    grid-area: 1 / 2;
+}
+body.t2i-minimal .comfy_workflow_buttons_right > button:last-of-type {
+    grid-area: 2 / 2;
+}
+body.t2i-minimal .comfy_multigpu {
+    grid-area: 1 / 3;
+}
+body.t2i-minimal .comfy_quickload {
+    grid-area: 2 / 3;
+}
+/* The "Remove Workflow" row, only shown while a workflow is in use. */
+body.t2i-minimal .comfy_workflow_buttons_actual > div:first-child > div:not([class]) {
+    grid-column: 1 / -1;
+}
+/* The collapse control sits on the bottom edge, or alone in the middle once collapsed. */
+body.t2i-minimal .comfy_buttons_closer_wrapper {
+    position: absolute;
+    bottom: 0;
+    left: 50%;
+}
+body.t2i-minimal .comfy_buttons_closer {
+    top: 0;
+    width: 34px;
+    height: 16px;
+    padding: 0;
+    transform: translate(-50%, -50%);
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 999px;
+    background-color: var(--t2i-card-solid);
+    color: var(--t2i-text-2);
+    font-size: 9px;
+    line-height: 14px;
+    text-align: center;
+}
+body.t2i-minimal .comfy_buttons_closer:hover {
+    background-color: var(--t2i-field-hover);
+    color: var(--t2i-text);
+}
+body.t2i-minimal .comfy_buttons_closeable_area_closed {
+    padding: 0;
+}
+body.t2i-minimal .comfy_buttons_closeable_area_closed .comfy_buttons_closer_wrapper {
+    top: 50%;
+    bottom: auto;
+}
+
+/* ---------- Server tab: backends ---------- */
+
+body.t2i-minimal .backend_add_button_container {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    max-width: 46rem;
+    box-sizing: border-box;
+    margin: 12px 12px 8px;
+    padding: 14px 16px;
+    border: 1px solid var(--t2i-line);
+    border-radius: 14px;
+    color: var(--t2i-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+body.t2i-minimal .backend_add_button_container .form-check {
+    margin: 0 0 0 auto;
+    color: var(--t2i-text-3);
+    font-size: 12px;
+    font-weight: 500;
+}
+body.t2i-minimal .backend_add_button_container > div {
+    display: flex;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    gap: 8px;
+}
+body.t2i-minimal .backend_add_button_container button {
+    height: 32px;
+    padding: 0 14px;
+    border: 1px dashed var(--t2i-line-strong);
+    border-radius: 9px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text);
+    font-size: 12.5px;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+body.t2i-minimal .backend_add_button_container button::before {
+    content: '+';
+    margin-right: 7px;
+    color: var(--t2i-accent);
+    font-weight: 700;
+}
+body.t2i-minimal .backend_add_button_container button:hover {
+    border-color: var(--t2i-accent);
+    background-color: var(--t2i-field-hover);
+}
+body.t2i-minimal .backend_add_button_container + div {
+    margin: 0 12px;
+}
+body.t2i-minimal .backend_add_button_container + div .basic-button {
+    height: 32px;
+    margin: 0;
+    padding: 0 16px;
+    border-radius: 9px;
+}
+body.t2i-minimal .backends_list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 12px;
+}
+body.t2i-minimal .backend-wrapper-spot {
+    display: block;
+}
+body.t2i-minimal .backend-card {
+    max-width: 46rem;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--t2i-line);
+    border-radius: 14px;
+}
+body.t2i-minimal .backend-card .card-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px 12px 16px;
+    background-color: var(--t2i-field);
+    letter-spacing: 0;
+    text-transform: none;
+}
+body.t2i-minimal .backend-card .card-header .form-check {
+    flex: 0 0 auto;
+    margin: 0;
+    min-height: 0;
+}
+/* Name first, then the ID and the status as small badges. */
+body.t2i-minimal .backend-card-title {
+    display: flex;
+    flex: 1;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+body.t2i-minimal .backend-title-filler {
+    display: none;
+}
+body.t2i-minimal .backend-title-name {
+    order: 1;
+    color: var(--t2i-text);
+    font-size: 14.5px;
+    font-weight: 650;
+}
+body.t2i-minimal .backend-title-id {
+    order: 2;
+    padding: 0 8px;
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 6px;
+    color: var(--t2i-text-3);
+    font-size: 11px;
+    line-height: 18px;
+}
+body.t2i-minimal .backend-title-id::before {
+    content: '#';
+}
+body.t2i-minimal .backend-card .card-title-status {
+    --backend-status: var(--backend-idle);
+    order: 3;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 9px;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--backend-status) 16%, transparent);
+    color: color-mix(in srgb, var(--backend-status) 65%, var(--t2i-text));
+    font-size: 11px;
+    line-height: 20px;
+    text-transform: capitalize;
+}
+body.t2i-minimal .backend-card .card-title-status::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background-color: var(--backend-status);
+}
+body.t2i-minimal .backend-running .card-title-status {
+    --backend-status: #22c55e;
+}
+body.t2i-minimal .backend-errored .card-title-status {
+    --backend-status: #f43f5e;
+}
+body.t2i-minimal .backend-disabled .card-title-status {
+    --backend-status: #f59e0b;
+}
+body.t2i-minimal .backend-loading .card-title-status,
+body.t2i-minimal .backend-waiting .card-title-status {
+    --backend-status: #38bdf8;
+}
+body.t2i-minimal .backend-errored {
+    border-color: rgba(244, 63, 94, 0.45);
+}
+body.t2i-minimal .backend-title-editable {
+    padding: 1px 8px;
+    border: 1px solid var(--t2i-ring);
+    border-radius: 7px;
+    background-color: var(--t2i-card-solid);
+}
+/* Edit, save, and delete sit at the end of the header, in that order. */
+body.t2i-minimal .backend-card .card-header button {
+    float: none;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 8px;
+    background-color: transparent;
+    color: var(--t2i-text-2);
+    font-size: 13px;
+}
+body.t2i-minimal .backend-card .card-header .backend-edit-button {
+    order: 1;
+}
+body.t2i-minimal .backend-card .card-header .backend-save-button {
+    order: 2;
+    width: auto !important;
+    padding: 0 12px;
+    border-color: color-mix(in srgb, var(--t2i-accent) 60%, transparent);
+    background-color: color-mix(in srgb, var(--t2i-accent) 28%, transparent);
+    color: var(--t2i-text);
+}
+body.t2i-minimal .backend-card .card-header .backend-delete-button {
+    order: 3;
+}
+body.t2i-minimal .backend-card .card-header button:hover:not(:disabled) {
+    border-color: var(--t2i-line-strong) !important;
+    background-color: var(--t2i-field-hover) !important;
+    color: var(--t2i-text) !important;
+}
+body.t2i-minimal .backend-card .card-header .backend-delete-button:hover {
+    border-color: rgba(244, 63, 94, 0.5) !important;
+    background-color: rgba(244, 63, 94, 0.2) !important;
+    color: #ffffff !important;
+}
+body.t2i-minimal .backend-card .card-header button:disabled {
+    border-color: var(--t2i-line) !important;
+    color: var(--t2i-text-3) !important;
+    opacity: 0.4;
+}
+body.t2i-minimal .backend-card .card-body {
+    padding: 0 16px 10px;
+}
+/* The restart and log buttons, with the last-used time pushed to the far side. */
+body.t2i-minimal .backend-card .card-body > div:first-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--t2i-line);
+}
+body.t2i-minimal .backend-card .card-body > div:first-child .basic-button {
+    height: 32px;
+    margin: 0;
+    padding: 0 16px;
+    border-radius: 9px;
+}
+body.t2i-minimal .backend-last-used-time {
+    margin-left: auto;
+    color: var(--t2i-text-3);
+    font-size: 12px;
+}
+body.t2i-minimal .backend-last-used-time code {
+    color: var(--t2i-text-2);
+    font-family: inherit;
+}
+/* Settings: names in one column, their controls in another. */
+body.t2i-minimal .backend-card .card-body .auto-input {
+    display: grid;
+    grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+    align-items: center;
+    gap: 4px 14px;
+    width: 100%;
+    margin: 0;
+    padding: 7px 0;
+    border: none;
+    border-bottom: 1px solid var(--t2i-line);
+}
+body.t2i-minimal .backend-card .card-body > div:last-child .auto-input {
+    border-bottom: none;
+}
+body.t2i-minimal .backend-card .auto-input label {
+    margin: 0;
+}
+body.t2i-minimal .backend-card .auto-input-name {
+    color: var(--t2i-text-2);
+    font-size: 12.5px;
+    overflow-wrap: anywhere;
+}
+body.t2i-minimal .backend-card .auto-input textarea,
+body.t2i-minimal .backend-card .auto-input input[type="text"],
+body.t2i-minimal .backend-card .auto-input input[type="number"],
+body.t2i-minimal .backend-card .auto-input select {
+    box-sizing: border-box;
+    width: 100% !important;
+    min-height: 32px;
+    margin: 0;
+    padding: 5px 10px !important;
+    border: 1px solid var(--t2i-line);
+    border-radius: 8px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text);
+    font-size: 12.5px;
+    text-align: left;
+}
+/* Long values such as extra launch arguments grow the box instead of being cut off. */
+body.t2i-minimal .backend-card .auto-input textarea {
+    max-height: 9rem;
+    field-sizing: content;
+    resize: vertical;
+}
+body.t2i-minimal .backend-card .auto-input input[type="checkbox"] {
+    justify-self: start;
+    margin: 0;
+}
+body.t2i-minimal .backend-card .auto-input :disabled {
+    opacity: 0.65;
+}
+@media (max-width: 600px) {
+    body.t2i-minimal .backend-card .card-body .auto-input {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* The launch option switches under a ComfyUI backend's ExtraArgs. */
+body.t2i-minimal .sui-args {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--t2i-line);
+}
+body.t2i-minimal .sui-args-open {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 14px;
+    border-radius: 9px;
+}
+body.t2i-minimal .sui-args-open::after {
+    content: '\25BE';
+    color: var(--t2i-text-3);
+}
+body.t2i-minimal .sui-args-count:not(:empty) {
+    padding: 0 7px;
+    border-radius: 999px;
+    background-color: color-mix(in srgb, var(--t2i-accent) 28%, transparent);
+    font-size: 11px;
+    line-height: 18px;
+}
+body.t2i-minimal .sui-args-panel {
+    max-height: 26rem;
+    overflow-y: auto;
+    margin-top: 8px;
+    border: 1px solid var(--t2i-line);
+    border-radius: 12px;
+    scrollbar-width: thin;
+}
+body.t2i-minimal .sui-args-top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--t2i-line);
+    background-color: var(--t2i-card-solid);
+}
+body.t2i-minimal .sui-args-search,
+body.t2i-minimal .sui-args-value {
+    box-sizing: border-box;
+    height: 30px;
+    padding: 0 10px;
+    border: 1px solid var(--t2i-line);
+    border-radius: 8px;
+    background-color: var(--t2i-field);
+    color: var(--t2i-text);
+    font-size: 12px;
+}
+body.t2i-minimal .sui-args-search {
+    flex: 1 1 12rem;
+}
+body.t2i-minimal .sui-args-note {
+    color: var(--t2i-text-3);
+    font-size: 11.5px;
+}
+body.t2i-minimal .sui-args-edit {
+    margin: 0 0 0 4px;
+    padding: 2px 12px;
+    border-radius: 7px;
+}
+body.t2i-minimal .sui-args:not(.sui-args-readonly) .sui-args-locked,
+body.t2i-minimal .sui-args-readonly .sui-args-unlocked {
+    display: none;
+}
+body.t2i-minimal .sui-args-group-title {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 12px 4px;
+    color: var(--t2i-text-3);
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+body.t2i-minimal .sui-args-group-title small {
+    font-size: 10px;
+    font-weight: 500;
+    letter-spacing: 0;
+    text-transform: none;
+}
+body.t2i-minimal .sui-args-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    transition: background-color 0.15s;
+}
+body.t2i-minimal .sui-args-option:hover {
+    background-color: var(--t2i-field);
+}
+body.t2i-minimal .sui-args-option-on {
+    background-color: color-mix(in srgb, var(--t2i-accent) 10%, transparent);
+}
+body.t2i-minimal .sui-args-text {
+    flex: 1;
+    min-width: 0;
+}
+body.t2i-minimal .sui-args-name {
+    color: var(--t2i-text);
+    font-size: 12.5px;
+    font-weight: 600;
+}
+body.t2i-minimal .sui-args-text code {
+    margin-left: 6px;
+    color: var(--t2i-text-3);
+    font-size: 11px;
+}
+body.t2i-minimal .sui-args-desc {
+    display: block;
+    margin-top: 1px;
+    color: var(--t2i-text-3);
+    font-size: 11.5px;
+    line-height: 1.45;
+}
+body.t2i-minimal .sui-args-value {
+    flex: 0 0 6rem;
+    width: 6rem;
+}
+body.t2i-minimal .sui-args-option .form-check {
+    flex: 0 0 auto;
+    min-height: 0;
+    margin: 0;
+}
+
 /* ---------- Full-view popup ---------- */
 
 body.t2i-minimal .imageview_popup_modal_background {
@@ -1598,34 +2638,221 @@ body.t2i-minimal .image_fullview_modal_close .text_button:hover {
     color: #ffffff;
 }
 body.t2i-minimal .imageview_popup_modal_undertext {
+    box-sizing: border-box;
+    padding: 0;
     background-color: var(--t2i-card-solid);
     border-top: 1px solid var(--t2i-line);
     color: var(--t2i-text-2);
     font-size: 12px;
-    line-height: 1.8;
-    padding: 0 20px 8px;
-    box-sizing: border-box;
+    line-height: 1.5;
+    text-align: left;
+}
+body.t2i-minimal .sui-view-head {
+    display: none;
 }
 body.t2i-minimal .image_fullview_extra_buttons {
     display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 6px;
-    padding: 10px 0 6px;
+    padding: 10px 16px;
 }
 body.t2i-minimal .image_fullview_extra_buttons > div {
     display: inline-flex;
 }
 body.t2i-minimal .image_fullview_extra_buttons .basic-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 32px;
+    margin: 0;
     padding: 5px 14px;
+    border-radius: 9px;
     font-size: 12.5px;
 }
+body.t2i-minimal .image_fullview_extra_buttons .sui-danger-button {
+    border-color: rgba(244, 63, 94, 0.35);
+    color: #fda4af;
+}
+body.t2i-minimal .image_fullview_extra_buttons .sui-danger-button:hover {
+    background-color: rgba(244, 63, 94, 0.2);
+    color: #ffffff;
+}
 body.t2i-minimal .image_fullview_metadata {
+    padding: 4px 16px 20px;
     font-variant-numeric: tabular-nums;
 }
-body.t2i-minimal .imageview_popup_modal_undertext .param_view_block {
-    font-family: var(--font-monospace);
-    font-size: 11.5px;
+body.t2i-minimal .image_fullview_metadata:empty::after {
+    content: 'No generation details for this file.';
+    color: var(--t2i-text-3);
+}
+body.t2i-minimal .sui-view-prompt {
+    margin-top: 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--t2i-line);
+    border-radius: 12px;
+    background-color: var(--t2i-field);
+}
+body.t2i-minimal .sui-view-prompt-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 24px;
+}
+body.t2i-minimal .sui-view-prompt-head .sui-view-name {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+body.t2i-minimal .sui-view-prompt-text {
+    max-height: 14em;
+    overflow-y: auto;
+    margin-top: 4px;
+    color: var(--t2i-text);
+    font-size: 12.5px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+body.t2i-minimal .sui-view-rows {
+    margin-top: 12px;
+}
+body.t2i-minimal .sui-view-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 6px 2px;
+    border-bottom: 1px solid var(--t2i-line);
+}
+body.t2i-minimal .sui-view-row-long {
+    flex-direction: column;
+    gap: 2px;
+}
+body.t2i-minimal .sui-view-name {
+    color: var(--t2i-text-3);
+}
+body.t2i-minimal .sui-view-value {
+    min-width: 0;
+    color: var(--t2i-text);
+    overflow-wrap: anywhere;
+    text-align: right;
+}
+body.t2i-minimal .sui-view-row-long .sui-view-value {
+    text-align: left;
+}
+/* The copy button follows the text as a small quiet icon, instead of floating off to the side in its own box. */
+body.t2i-minimal .prompt-copy-button,
+body.t2i-minimal .trigger-phrase-copy-button {
+    float: none;
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    min-width: 0;
+    height: 18px;
+    min-height: 0;
+    margin: 0 0 0 4px;
+    padding: 0 !important;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--t2i-text-3);
+    font-size: 13px;
+    line-height: 1;
+    vertical-align: text-bottom;
+}
+body.t2i-minimal .prompt-copy-button:hover,
+body.t2i-minimal .trigger-phrase-copy-button:hover {
+    background-color: var(--t2i-field-hover);
+    color: var(--t2i-text);
+}
+
+/* Desktop: the media fills the left side, with actions and details in a panel on the right. */
+body.t2i-minimal.large-window .imageview_popup_modal_background > div:first-child {
+    width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .imageview_modal_inner_div {
+    display: flex;
+    width: 100%;
+    max-width: 100vw;
+    height: 100vh;
+    margin: 0;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .imageview_modal_imagewrap {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    height: 100vh !important;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .imageview_popup_modal_undertext {
+    display: flex;
+    flex: 0 0 clamp(19rem, 27vw, 26rem);
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+    border: none;
+    border-left: 1px solid var(--t2i-line);
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .sui-view-head {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    height: 62px;
+    padding: 0 16px;
+    color: var(--t2i-text);
+    font-size: 15px;
+    font-weight: 650;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .image_fullview_extra_buttons {
+    display: grid;
+    flex: 0 0 auto;
+    grid-template-columns: 1fr 1fr;
+    padding: 0 16px 14px;
+    border-bottom: 1px solid var(--t2i-line);
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .image_fullview_extra_buttons > div {
+    display: flex;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .image_fullview_extra_buttons .basic-button {
+    width: 100%;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .image_fullview_extra_buttons > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .image_fullview_metadata {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+/* Zoomed in (or details hidden by default): the panel shrinks to a floating row of actions. */
+body.t2i-minimal.large-window .imageview_popup_modal_background .imageview_popup_modal_undertext.minimized-mode {
+    position: fixed;
+    top: 12px;
+    left: 50%;
+    z-index: 4;
+    width: max-content;
+    max-width: calc(100vw - 340px);
+    height: auto !important;
+    transform: translateX(-50%);
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 14px;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .minimized-mode .sui-view-head,
+body.t2i-minimal.large-window .imageview_popup_modal_background .minimized-mode .image_fullview_metadata {
+    display: none;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .minimized-mode .image_fullview_extra_buttons {
+    display: flex;
+    justify-content: center;
+    padding: 8px;
+    border: none;
+}
+body.t2i-minimal.large-window .imageview_popup_modal_background .minimized-mode .image_fullview_extra_buttons .basic-button {
+    width: auto;
 }
 
 /* Video and audio controls: one floating bar with a flat scrim, a slim accent progress track. */
@@ -1775,10 +3002,37 @@ body.t2i-minimal .server-manage-section.border-success {
     padding: 12px 14px;
 }
 body.t2i-minimal .server-manage-shutdown {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
     border: 1px solid rgba(244, 63, 94, 0.35);
     border-radius: var(--t2i-radius-md);
     background-color: rgba(244, 63, 94, 0.06);
     padding: 12px 14px;
+}
+/* The button sits to the right, centred against the title and the sentence. */
+body.t2i-minimal .server-manage-shutdown .card-text,
+body.t2i-minimal .server-manage-shutdown .card-text > span:first-child {
+    display: contents;
+}
+body.t2i-minimal .server-manage-shutdown br {
+    display: none;
+}
+body.t2i-minimal .server-manage-shutdown .server-status-section-title,
+body.t2i-minimal .server-manage-shutdown .card-text span.translate {
+    grid-column: 1;
+}
+body.t2i-minimal .server-manage-shutdown .basic-button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    margin: 0;
+}
+body.t2i-minimal .server-manage-shutdown .card-text > span:last-child {
+    grid-column: 1 / -1;
+}
+body.t2i-minimal .server-manage-section[data-requiredpermission="control_mem_clean"] .basic-button {
+    margin: 10px 6px 0 0;
 }
 body.t2i-minimal .server-status-section-title {
     color: var(--t2i-text);

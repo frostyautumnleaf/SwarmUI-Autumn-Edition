@@ -29,6 +29,33 @@ class BrowserUtil {
 let browserUtil = new BrowserUtil();
 
 /**
+ * Builds the text side of a card from its parts.
+ * 'title', 'path', and chip labels are plain text. Fact values, 'text', and 'note' are HTML the caller has already made safe.
+ */
+function buildCardHtml(card) {
+    let html = `<div class="sui-card-title">${escapeHtmlNoBr(card.title)}</div>`;
+    if (card.path && card.path != card.title) {
+        html += `<div class="sui-card-path">${escapeHtmlNoBr(card.path)}</div>`;
+    }
+    let chips = (card.chips ?? []).filter(chip => chip && chip.label);
+    if (chips.length > 0) {
+        html += `<div class="sui-card-chips">${chips.map(chip => `<span class="sui-card-chip${chip.kind ? ` sui-card-chip-${chip.kind}` : ''}">${escapeHtmlNoBr(chip.label)}</span>`).join('')}</div>`;
+    }
+    if (card.note) {
+        html += `<div class="sui-card-note">${card.note}</div>`;
+    }
+    for (let [label, value] of card.facts ?? []) {
+        if (value) {
+            html += `<div class="sui-card-fact"><span class="sui-card-label">${escapeHtmlNoBr(label)}</span> ${value}</div>`;
+        }
+    }
+    if (card.text) {
+        html += `<div class="sui-card-text">${card.text}</div>`;
+    }
+    return html;
+}
+
+/**
  * Hack to attempt to prevent callback recursion.
  * In practice this seems to not work.
  * Either JavaScript itself or Firefox seems to really love tracking the stack and refusing to let go.
@@ -475,7 +502,7 @@ class GenPageBrowserClass {
                 else if (this.format.startsWith('Big')) { div.classList.add('model-block-big'); }
                 let textBlock = createDiv(null, 'model-descblock');
                 textBlock.tabIndex = 0;
-                textBlock.innerHTML = desc.description;
+                textBlock.innerHTML = desc.card ? buildCardHtml(desc.card) : desc.description;
                 div.appendChild(textBlock);
             }
             else if (this.format.includes('Thumbnails')) {
@@ -549,13 +576,23 @@ class GenPageBrowserClass {
             if (buttons.length > 0) {
                 let menu = createDiv(null, 'model-block-menu-button');
                 menu.innerHTML = '&#x2630;';
+                // Right-clicking the entry opens the same menu at the pointer. Shift keeps the browser's own menu.
+                div.addEventListener('contextmenu', (e) => {
+                    if (e.shiftKey) {
+                        return;
+                    }
+                    e.preventDefault();
+                    showPopover(popoverId, e.clientX, e.clientY);
+                });
                 menu.addEventListener('click', () => {
                     doPopover(popoverId);
                 });
                 div.appendChild(menu);
             }
             if (!this.format.includes('Cards')) {
-                div.addEventListener('mouseenter', () => div.title = stripHtmlToText(desc.description), { once: true });
+                // Hovering shows the same details a card would.
+                div.dataset.suiTip = '';
+                div.suiTipHtml = () => desc.card ? buildCardHtml(desc.card) : escapeHtml(stripHtmlToText(desc.description));
             }
             div.dataset.name = file.name;
             div.dataset.src = file.data.src;
@@ -677,7 +714,7 @@ class GenPageBrowserClass {
             let buttons = createSpan(`${this.id}-button-container`, 'browser-header-buttons', 
                 `<button id="${this.id}_refresh_button" title="Refresh" class="refresh-button translate translate-no-text">&#x21BB;</button>\n`
                 + `<button id="${this.id}_up_button" class="refresh-button translate translate-no-text" disabled autocomplete="off" title="Go back up 1 folder">&#x21d1;</button>\n`
-                + `<span><span class="translate">Depth</span>: <input id="${this.id}_depth_input" class="depth-number-input translate translate-no-text" type="number" min="1" max="10" value="${this.depth}" title="Depth of subfolders to show" autocomplete="off"></span>\n`
+                + `<span class="browser-depth-field"><span class="translate">Depth</span>: <input id="${this.id}_depth_input" class="depth-number-input translate translate-no-text" type="number" min="1" max="10" value="${this.depth}" title="Depth of subfolders to show" autocomplete="off"></span>\n`
                 + `<div class="input_filter_container bottom_filter"><input id="${this.id}_filter_input" type="text" value="${this.filter}" title="Text filter, only show items that contain this text." rows="1" autocomplete="off" class="translate translate-no-text" placeholder="${translate('Filter...')}"><span class="clear_input_icon bottom_filter">&#x2715;</span></div>\n`
                 + this.extraHeader);
             let inputArr = buttons.getElementsByTagName('input');

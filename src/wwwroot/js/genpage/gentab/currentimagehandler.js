@@ -1,4 +1,26 @@
 
+/** Builds the full view's details list: prompts as their own blocks, everything else as name and value rows. */
+function buildFullViewDetails(metadata) {
+    let formatted = getFormattedMetadataEntries(metadata);
+    if (formatted.error) {
+        return formatted.error;
+    }
+    let prompts = '';
+    let rows = '';
+    for (let entry of formatted.entries) {
+        let name = `<span class="sui-view-name" title="${escapeHtmlNoBr(entry.keyTitle)}">${escapeHtml(entry.key)}</span>`;
+        let simpleId = entry.id.toLowerCase().replaceAll(' ', '').replaceAll('_', '');
+        if (['prompt', 'negativeprompt', 'originalprompt', 'interpretedprompt'].includes(simpleId)) {
+            prompts += `<div class="sui-view-prompt"><div class="sui-view-prompt-head">${name}${entry.extras}</div><div class="sui-view-prompt-text">${entry.valueHtml}</div></div>`;
+        }
+        else {
+            let isLong = entry.compareValue.length > 28 ? ' sui-view-row-long' : '';
+            rows += `<div class="sui-view-row${isLong}${entry.added}">${name}<span class="sui-view-value">${entry.valueHtml}${entry.extras}</span></div>`;
+        }
+    }
+    return prompts + (rows ? `<div class="sui-view-rows">${rows}</div>` : '');
+}
+
 /** Central helper class to handle the 'image full view' modal. */
 class ImageFullViewHelper {
     constructor() {
@@ -322,8 +344,11 @@ class ImageFullViewHelper {
             let width = img.naturalWidth ?? img.videoWidth;
             let height = img.naturalHeight ?? img.videoHeight;
             let aspectRatio = width / height;
-            let screenAspectRatio = window.innerWidth / window.innerHeight;
-            if (aspectRatio <= screenAspectRatio) {
+            let panel = this.content.querySelector('.imageview_popup_modal_undertext');
+            let panelWidth = document.body.classList.contains('large-window') ? panel.offsetWidth : 0;
+            let screenAspectRatio = (window.innerWidth - panelWidth) / window.innerHeight;
+            // With the details beside the media, only media wider than the space left over gains from hiding them.
+            if (panelWidth > 0 ? aspectRatio > screenAspectRatio : aspectRatio <= screenAspectRatio) {
                 this.toggleMetadataVisibility(false);
             }
             else {
@@ -366,8 +391,9 @@ class ImageFullViewHelper {
                 ${imgHtml}
             </div>
             <div class="imageview_popup_modal_undertext">
+                <div class="sui-view-head">Details</div>
                 <div class="image_fullview_extra_buttons"></div>
-                <div class="image_fullview_metadata">${formatMetadata(metadata)}</div>
+                <div class="image_fullview_metadata">${buildFullViewDetails(metadata)}</div>
             </div>
         </div>`;
         let subDiv = this.content.querySelector('.image_fullview_extra_buttons');
