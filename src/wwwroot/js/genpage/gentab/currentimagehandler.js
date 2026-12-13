@@ -476,7 +476,8 @@ class ImageFullViewHelper {
         let items = [];
         let index = -1;
         if (this.currentBatchId == 'history' && lastHistoryImageDiv && lastHistoryImageDiv.parentElement) {
-            items = [...lastHistoryImageDiv.parentElement.children].filter(div => div.classList.contains('image-block'));
+            // Every display format marks its file entries with a name, whatever their styling.
+            items = [...lastHistoryImageDiv.parentElement.children].filter(div => div.dataset.name);
             index = items.findIndex(div => div == lastHistoryImageDiv);
         }
         else {

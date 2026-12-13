@@ -185,6 +185,9 @@ function buttonsForImage(fullsrc, src, metadata, isCurrentImage = false) {
                         e.remove();
                     }
                     imageHistoryBrowser.removeFile(fullsrc);
+                    if (imageFullView.isOpen()) {
+                        imageFullView.updateCounter();
+                    }
                     let currentImage = currentImageHelper.getCurrentImage();
                     if (currentImage && currentImage.dataset.src == src) {
                         setCurrentImage(null);
