@@ -2529,6 +2529,21 @@ public partial class WorkflowGenerator
         {
             return prompt;
         }
+        int frames = clipFrames > 0 ? clipFrames : MainVideoFrames(UserInput.Get(T2IParamTypes.VideoFrames, 124));
+        string trackerId = $"__openh3ir____{frames}__{prompt}";
+        if (!NodeHelpers.TryGetValue(trackerId, out string node))
+        {
+            JObject inputs = CreateOpenH3IRInputs(creativity, frames);
+            inputs["prompt"] = prompt;
+            node = CreateNode("SwarmOpenH3IRPrompt", inputs);
+            NodeHelpers[trackerId] = node;
+        }
+        return new JArray() { node, 0 };
+    }
+
+    /// <summary>The inputs shared by the OpenH3 IR nodes: settings, the local language model, and the attached references. Starts the built-in server if needed.</summary>
+    public JObject CreateOpenH3IRInputs(string creativity, int frames)
+    {
         string url = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMUrl, "");
         string model = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMModel, "");
         if (string.IsNullOrWhiteSpace(url))
@@ -2567,8 +2582,16 @@ public partial class WorkflowGenerator
                 addAsset("audio", UserInput.Get(ComfyUIBackendExtension.OpenH3IRAudioRole, "bgm"), audio);
             }
         }
+        if (UsesH3Extender())
+        {
+            // The Extender has no first/last frame mode: with no prompt images it uses the Init Image as the first picture reference.
+            if ((!UserInput.TryGet(T2IParamTypes.PromptImages, out List<Image> attached) || attached.Count == 0) && UserInput.TryGet(T2IParamTypes.InitImage, out Image init))
+            {
+                assets.Insert(0, new JObject() { ["kind"] = "image", ["role"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRImageRole, "subject"), ["ext"] = init.Type.Extension, ["data"] = init.AsBase64 });
+            }
+        }
         // First/last frames and free references are separate H3 modes, so frames only count when nothing else is attached.
-        if (assets.Count == 0)
+        else if (assets.Count == 0)
         {
             if (UserInput.TryGet(T2IParamTypes.InitImage, out Image first))
             {
@@ -2579,28 +2602,20 @@ public partial class WorkflowGenerator
                 addAsset("image", "frame_anchor_last", last);
             }
         }
-        int frames = clipFrames > 0 ? clipFrames : MainVideoFrames(UserInput.Get(T2IParamTypes.VideoFrames, 124));
-        string trackerId = $"__openh3ir____{frames}__{prompt}";
-        if (!NodeHelpers.TryGetValue(trackerId, out string node))
+        return new JObject()
         {
-            node = CreateNode("SwarmOpenH3IRPrompt", new JObject()
-            {
-                ["prompt"] = prompt,
-                ["seconds"] = Math.Max(0.2, frames / (double)UserInput.Get(T2IParamTypes.VideoFPS, 24)),
-                ["aspect"] = $"{UserInput.GetImageWidth()}:{UserInput.GetImageHeight()}",
-                ["creativity"] = creativity,
-                ["effort"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IREffort, "standard"),
-                ["no_music"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRNoMusic, false),
-                ["shots"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRShots, 0),
-                ["seed"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRSeed, 7),
-                ["llm_url"] = url,
-                ["llm_model"] = model,
-                ["direction"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRDirection, ""),
-                ["assets"] = assets.ToString(Newtonsoft.Json.Formatting.None)
-            });
-            NodeHelpers[trackerId] = node;
-        }
-        return new JArray() { node, 0 };
+            ["seconds"] = Math.Max(0.2, frames / (double)UserInput.Get(T2IParamTypes.VideoFPS, 24)),
+            ["aspect"] = $"{UserInput.GetImageWidth()}:{UserInput.GetImageHeight()}",
+            ["creativity"] = creativity,
+            ["effort"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IREffort, "standard"),
+            ["no_music"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRNoMusic, false),
+            ["shots"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRShots, 0),
+            ["seed"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRSeed, 7),
+            ["llm_url"] = url,
+            ["llm_model"] = model,
+            ["direction"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRDirection, ""),
+            ["assets"] = assets.ToString(Newtonsoft.Json.Formatting.None)
+        };
     }
 
     public JArray CreateConditioningDirect(string prompt, JArray clip, T2IModel model, bool isPositive, string id = null, JArray attachImages = null, int steps = -1)

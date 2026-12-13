@@ -593,6 +593,7 @@ With a MiniMax H3 model selected, click `Install H3 Extender` under `Advanced Vi
 - The video is built clip by clip with [MiniMax H3 Extender](<https://github.com/tritant/ComfyUI_MiniMax_H3_Extender>), each clip continuing the previous one's motion. Use a Ref2VA model.
 - Steps, resolution, sampler, seed, LoRAs, and attached images/videos/audio apply. CFG and negative prompt do not. With no prompt images, the Init Image is used as `<Picture 1>`.
 - Optional per-clip prompts are separated by lines of `---`.
+- With `OpenH3 IR` also on, its `Shot Per Clip` option (default on) splits your prompt into one part per clip and writes a separate shot brief for each. This is one writing step per clip, so it is slow on a CPU model.
 - Pinned to a reviewed commit. Its RelayVSR, FaceRefine and Latent Refine options download extra models, and are left off by SwarmUI.
 
 ### MiniMax H3 OpenH3-IR

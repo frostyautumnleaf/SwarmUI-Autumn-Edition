@@ -735,6 +735,9 @@ public class ComfyUIBackendExtension : Extension
     /// <summary>String parameters for OpenH3-IR. 'OpenH3IRCreativity' is always sent when the group is enabled, so its presence marks the group as on.</summary>
     public static T2IRegisteredParam<string> OpenH3IRLLMUrl, OpenH3IRLLMModel, OpenH3IRModelPath, OpenH3IRCreativity, OpenH3IREffort, OpenH3IRImageRole, OpenH3IRVideoRole, OpenH3IRAudioRole, OpenH3IRDirection;
 
+    /// <summary>With H3 Extender, whether each clip gets its own shot written by OpenH3-IR.</summary>
+    public static T2IRegisteredParam<bool> OpenH3IRShotPerClip;
+
     /// <summary>If true, OpenH3-IR asks for no music.</summary>
     public static T2IRegisteredParam<bool> OpenH3IRNoMusic;
 
@@ -1037,6 +1040,9 @@ public class ComfyUIBackendExtension : Extension
             ));
         OpenH3IRShots = T2IParamTypes.Register<int>(new("OpenH3 IR Shots", "Number of shots to cut the video into. 0 lets OpenH3-IR decide.",
             "0", Min: 0, Max: 10, FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 5, DoNotPreview: true
+            ));
+        OpenH3IRShotPerClip = T2IParamTypes.Register<bool>(new("OpenH3 IR Shot Per Clip", "Only used with H3 Extender.\nIf enabled, the language model splits your prompt into one part per clip, and OpenH3-IR writes a separate shot for each. This takes one long writing step per clip.\nIf disabled, every clip uses the same brief.",
+            "true", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 5.5, DoNotPreview: true
             ));
         OpenH3IRImageRole = T2IParamTypes.Register<string>(new("OpenH3 IR Image Role", "What your attached prompt images are for.",
             "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 6, DoNotPreview: true, GetValues: (_) => ["subject///Something in the shot", "environment///The setting", "style///A style to copy", "storyboard///Storyboard"]

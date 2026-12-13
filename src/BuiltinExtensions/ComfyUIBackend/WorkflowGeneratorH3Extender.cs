@@ -151,16 +151,38 @@ public partial class WorkflowGenerator
                 inputs[$"ref_audio_{i + 1}"] = new JArray() { CreateAudioLoadNode(audios[i], "${promptaudios." + i + "}"), 0 };
             }
         }
-        if (UserInput.TryGet(ComfyUIBackendExtension.OpenH3IRCreativity, out string _))
+        if (UserInput.TryGet(ComfyUIBackendExtension.OpenH3IRCreativity, out string creativity) && Features.Contains("openh3ir"))
         {
-            // OpenH3-IR's brief replaces the clip prompts through the Extender's prompt input.
-            JObject prompts = [];
-            for (int i = 0; i < durations.Count && i < 128; i++)
+            // OpenH3-IR's briefs replace the clip prompts through the Extender's prompt input.
+            int clipFrames = H3ExtenderAlignFrames((int)Math.Round(clipSeconds * H3ExtenderFPS));
+            if (durations.Count > 128)
             {
-                string text = clipPrompts.Length == 0 ? mainPrompt : clipPrompts[Math.Min(i, clipPrompts.Length - 1)];
-                JToken brief = CreateOpenH3IRPrompt(text, H3ExtenderAlignFrames((int)Math.Round(clipSeconds * H3ExtenderFPS)));
-                prompts[$"prompt_{i + 1}"] = brief;
-                identity.Append($"|ir{brief}");
+                throw new SwarmUserErrorException($"With OpenH3 IR, the H3 Extender supports at most 128 clips, but this needs {durations.Count}. Use longer clips or a shorter video.");
+            }
+            int count = durations.Count;
+            JObject prompts = [];
+            if (UserInput.Get(ComfyUIBackendExtension.OpenH3IRShotPerClip, true))
+            {
+                // The language model splits the prompt into one part per clip, and each part gets its own shot brief.
+                JObject irInputs = CreateOpenH3IRInputs(creativity, clipFrames);
+                irInputs["prompt"] = mainPrompt;
+                irInputs["count"] = count;
+                irInputs["parts"] = new JArray(clipPrompts).ToString(Newtonsoft.Json.Formatting.None);
+                string clipsNode = CreateNode("SwarmOpenH3IRClipPrompts", irInputs);
+                for (int i = 0; i < count; i++)
+                {
+                    prompts[$"prompt_{i + 1}"] = new JArray() { clipsNode, i };
+                }
+                identity.Append($"|ir-split|{irInputs.ToString(Newtonsoft.Json.Formatting.None)}");
+            }
+            else
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    string text = clipPrompts.Length == 0 ? mainPrompt : clipPrompts[Math.Min(i, clipPrompts.Length - 1)];
+                    prompts[$"prompt_{i + 1}"] = CreateOpenH3IRPrompt(text, clipFrames);
+                    identity.Append($"|ir|{text}|{creativity}|{UserInput.Get(ComfyUIBackendExtension.OpenH3IRSeed, 7)}");
+                }
             }
             inputs["prompt_pack"] = new JArray() { CreateNode("MiniMaxH3PromptPackBridge", prompts), 0 };
         }
