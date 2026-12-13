@@ -134,6 +134,10 @@ public class ComfyUIBackendExtension : Extension
         {
             FeaturesSupported.UnionWith(["openh3ir_llm"]);
         }
+        if (OpenH3IRLocalLLM.IsModelDownloaded)
+        {
+            FeaturesSupported.UnionWith(["openh3ir_model"]);
+        }
         Program.PreShutdownEvent += OpenH3IRLocalLLM.Stop;
         if (Directory.Exists($"{FilePath}DLNodes/ComfyUI-OpenH3-IR"))
         {
@@ -988,7 +992,7 @@ public class ComfyUIBackendExtension : Extension
         OpenH3IRLLMModel = T2IParamTypes.Register<string>(new("OpenH3 IR LLM Model", "Name of the model to use on that server.\nLeave empty if the server only has one model.",
             "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2, DoNotPreview: true
             ));
-        OpenH3IRModelPath = T2IParamTypes.Register<string>(new("OpenH3 IR Model Path", "Full path to a GGUF model file on this computer for the built-in CPU server, instead of the downloaded one.\nA file with 'mmproj' in its name in the same folder is used automatically, and is needed to read pictures or videos.\nOpenH3-IR itself was developed with Qwen3.6 27B (4-bit, with vision).\nOnly used when 'OpenH3 IR LLM URL' is empty, and needs 'Set up local CPU LLM' to have been run once.",
+        OpenH3IRModelPath = T2IParamTypes.Register<string>(new("OpenH3 IR Model Path", "Full path to a GGUF model file on this computer for the built-in CPU server, instead of the default one.\nA file with 'mmproj' in its name in the same folder is used automatically, and is needed to read pictures or videos.\nOpenH3-IR itself was developed with Qwen3.6 27B (4-bit, with vision).\nOnly used when 'OpenH3 IR LLM URL' is empty, and needs 'Set up local CPU LLM' to have been run once.",
             "", IgnoreIf: "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.InstallFeatures, OrderPriority: 2.5, DoNotPreview: true
             ));
         OpenH3IRCreativity = T2IParamTypes.Register<string>(new("OpenH3 IR Invention", "How much the writer adds where your prompt is silent.",

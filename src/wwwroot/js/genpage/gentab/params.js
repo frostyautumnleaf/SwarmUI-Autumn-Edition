@@ -1807,3 +1807,4 @@ function addInstallButton(groupId, featureId, installId, buttonText) {
 
 // Group IDs keep letters only, so the 'OpenH3 IR' group is 'openhir'.
 addInstallButton('openhir', 'openh3ir_llm', 'openh3ir_llm', 'Set up local CPU LLM');
+addInstallButton('openhir', 'openh3ir_model', 'openh3ir_model', 'Download default model');

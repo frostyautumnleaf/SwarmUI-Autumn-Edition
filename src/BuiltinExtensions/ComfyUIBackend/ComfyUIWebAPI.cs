@@ -227,6 +227,12 @@ public static class ComfyUIWebAPI
                     ComfyUIBackendExtension.FeaturesSupported.Add("openh3ir_llm");
                     continue;
                 }
+                if (featureData.ID == "openh3ir_model")
+                {
+                    await OpenH3IRLocalLLM.DownloadModel();
+                    ComfyUIBackendExtension.FeaturesSupported.Add("openh3ir_model");
+                    continue;
+                }
                 ComfyUISelfStartBackend[] backendsStopped = await backend.EnsureNodeRepo(featureData.URL, featureData.SkipPipCache, false);
                 if (backendsStopped is null)
                 {

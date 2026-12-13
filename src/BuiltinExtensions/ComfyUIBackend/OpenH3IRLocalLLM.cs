@@ -33,8 +33,11 @@ public static class OpenH3IRLocalLLM
     /// <summary>File written only after a complete install, naming the server program's folder.</summary>
     public static string MarkerFile => $"{Folder}/installed.json";
 
-    /// <summary>True if a complete install is present.</summary>
+    /// <summary>True if the server program is installed.</summary>
     public static bool IsInstalled => File.Exists(MarkerFile);
+
+    /// <summary>True if the default model files are downloaded. They only get their final names once verified.</summary>
+    public static bool IsModelDownloaded => ModelFiles.All(m => File.Exists($"{Folder}/models/{m.File}"));
 
     /// <summary>Lock for installing and starting.</summary>
     public static SemaphoreSlim Lock = new(1, 1);
@@ -91,7 +94,7 @@ public static class OpenH3IRLocalLLM
         return $"llama-{tag}-bin-ubuntu-{arch}.tar.gz";
     }
 
-    /// <summary>Downloads and verifies the server program and model. Does nothing if already installed.</summary>
+    /// <summary>Downloads and verifies the server program. Does nothing if already installed.</summary>
     public static async Task Install()
     {
         await Lock.WaitAsync(Program.GlobalProgramCancel);
@@ -101,7 +104,7 @@ public static class OpenH3IRLocalLLM
             {
                 return;
             }
-            Directory.CreateDirectory($"{Folder}/models");
+            Directory.CreateDirectory(Folder);
             Logs.Info("[OpenH3-IR LLM] Looking for the newest llama.cpp build...");
             using HttpRequestMessage request = new(HttpMethod.Get, ReleasesURL);
             request.Headers.TryAddWithoutValidation("User-Agent", "SwarmUI");
@@ -150,10 +153,25 @@ public static class OpenH3IRLocalLLM
             string serverName = OperatingSystem.IsWindows() ? "llama-server.exe" : "llama-server";
             string server = Directory.EnumerateFiles(programFolder, serverName, SearchOption.AllDirectories).FirstOrDefault()
                 ?? throw new SwarmReadableErrorException("The llama.cpp download holds no llama-server.");
+            File.WriteAllText(MarkerFile, new JObject() { ["tag"] = tag, ["server"] = server }.ToString());
+            Logs.Info("[OpenH3-IR LLM] Installed.");
+        }
+        finally
+        {
+            Lock.Release();
+        }
+    }
+
+    /// <summary>Downloads and verifies the default model files. Files already present are kept.</summary>
+    public static async Task DownloadModel()
+    {
+        await Lock.WaitAsync(Program.GlobalProgramCancel);
+        try
+        {
+            Directory.CreateDirectory($"{Folder}/models");
             foreach ((string file, string hash) in ModelFiles)
             {
                 string target = $"{Folder}/models/{file}";
-                // Files only get their final name once verified, so an existing one is complete.
                 if (File.Exists(target))
                 {
                     continue;
@@ -161,8 +179,6 @@ public static class OpenH3IRLocalLLM
                 Logs.Info($"[OpenH3-IR LLM] Downloading model file {file}...");
                 await Download($"{ModelBaseURL}{file}", target, hash);
             }
-            File.WriteAllText(MarkerFile, new JObject() { ["tag"] = tag, ["server"] = server }.ToString());
-            Logs.Info("[OpenH3-IR LLM] Installed.");
         }
         finally
         {
@@ -204,6 +220,10 @@ public static class OpenH3IRLocalLLM
                 }
                 projector = FindMMProj(model);
             }
+            else if (!IsModelDownloaded)
+            {
+                throw new SwarmUserErrorException("No model for the local OpenH3 IR server. Click 'Download default model' in the OpenH3 IR group, or set 'OpenH3 IR Model Path' to your own.");
+            }
             if (Server is not null && !Server.HasExited)
             {
                 if (RunningModel == model)
@@ -214,7 +234,7 @@ public static class OpenH3IRLocalLLM
             }
             if (!IsInstalled)
             {
-                throw new SwarmUserErrorException("The local OpenH3 IR language model is not installed. Click 'Set up local CPU LLM' in the OpenH3 IR group, or fill in 'OpenH3 IR LLM URL'.");
+                throw new SwarmUserErrorException("The local OpenH3 IR language model server is not installed. Click 'Set up local CPU LLM' in the OpenH3 IR group, or fill in 'OpenH3 IR LLM URL'.");
             }
             string server = $"{JObject.Parse(File.ReadAllText(MarkerFile))["server"]}";
             using (TcpListener listener = new(IPAddress.Loopback, 0))
