@@ -216,6 +216,13 @@ class AdvancedPopover {
         if (this.popover.classList.contains('sui_popover_reverse')) {
             this.popover.classList.remove('sui_popover_reverse');
         }
+        if (!this.textInput && this.flipYHeight == null) {
+            // Plain menus, such as right-click menus, show every item at once: they move up when short of room,
+            // and only scroll if the menu is taller than the whole window.
+            this.optionArea.style.maxHeight = `${Math.min(this.heightLimit, window.innerHeight - 30)}px`;
+            this.popover.style.top = `${Math.max(0, Math.min(this.targetY, window.innerHeight - this.popover.offsetHeight - 10))}px`;
+            return;
+        }
         let y;
         let maxHeight;
         let extraHeight = (this.textInput ? this.textInput.offsetHeight : 0) + 32;
