@@ -1126,8 +1126,15 @@ body.t2i-minimal.large-window .alt-text-tokencount {
 body.t2i-minimal.large-window .alt-prompt-buttons-wrapper {
     order: 2;
 }
+/* The base theme gives the + button's wrapper no height, which leaves the button hanging below centre. */
+body.t2i-minimal.large-window .alt-text-add-button-wrapper {
+    display: flex;
+    align-items: center;
+    height: 28px;
+}
 body.t2i-minimal.large-window .alt-text-add-button {
     top: 0;
+    flex-shrink: 0;
 }
 /* Attachments: a row of thumbnail tiles. The title and buttons sit on a flat scrim along the tile's top edge. */
 body.t2i-minimal .alt_prompt_extra_area {
@@ -1406,6 +1413,26 @@ body.t2i-minimal .browser-folder-tree-container,
 body.t2i-minimal .browser-fullcontent-container {
     background-color: transparent;
     background-image: none;
+}
+/* The divider beside the folder tree: a hairline like the panel edges, with a wider strip around it to grab. */
+body.t2i-minimal.large-window .browser-folder-tree-splitter {
+    width: 1px;
+    vertical-align: top;
+    background-color: var(--t2i-line) !important;
+    transition: background-color 0.15s, box-shadow 0.15s;
+}
+body.t2i-minimal.large-window .browser-folder-tree-splitter::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    right: -4px;
+}
+body.t2i-minimal.large-window .browser-folder-tree-splitter:hover,
+body.t2i-minimal.large-window .browser-folder-tree-splitter:active {
+    background-color: color-mix(in srgb, var(--t2i-accent) 70%, transparent) !important;
+    box-shadow: 0 0 0 1px color-mix(in srgb, var(--t2i-accent) 45%, transparent) !important;
 }
 /* Give the bottom tab row some breathing room below. */
 body.t2i-minimal .t2i-bottom-bar .swarm-gen-tab-subnav {

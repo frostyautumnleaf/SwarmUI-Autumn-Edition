@@ -772,7 +772,8 @@ class GenPageBrowserClass {
             let setBar = () => {
                 let barSpot = this.barSpot;
                 this.folderTreeDiv.style.width = `${barSpot}px`;
-                this.fullContentDiv.style.width = `calc(100% - ${barSpot + 1}px - 0.6rem)`;
+                // On desktop the divider is a 1px line, on mobile it keeps a wider touch handle.
+                this.fullContentDiv.style.width = this.isSmallWindow ? `calc(100% - ${barSpot + 1}px - 0.6rem)` : `calc(100% - ${barSpot + 1}px)`;
                 if (this.sizeChangedEvent) {
                     this.sizeChangedEvent();
                 }
@@ -801,15 +802,21 @@ class GenPageBrowserClass {
                 if (!isDrag) {
                     return;
                 }
-                let offX = e.pageX - this.container.getBoundingClientRect().left;
+                // Measured from the tree, so the container's padding does not leave the divider trailing the pointer.
+                let offX = e.pageX - this.folderTreeDiv.getBoundingClientRect().left;
                 offX = Math.min(Math.max(offX, this.isSmallWindow ? this.splitterMinWidthMobile : this.splitterMinWidth), window.innerWidth - 100);
-                this.barSpot = offX - 5;
+                this.barSpot = this.isSmallWindow ? offX - 5 : offX;
                 localStorage.setItem(`barspot_browser_${this.id}`, this.barSpot);
                 setBar();
             };
             this.lastListenUp = () => {
                 isDrag = false;
             };
+            folderTreeSplitter.addEventListener('dblclick', (e) => {
+                e.preventDefault();
+                localStorage.removeItem(`barspot_browser_${this.id}`);
+                this.lastReset();
+            });
             document.addEventListener('pointermove', this.lastListen);
             document.addEventListener('pointerup', this.lastListenUp);
             document.addEventListener('pointercancel', this.lastListenUp);
