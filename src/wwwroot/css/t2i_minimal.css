@@ -351,21 +351,6 @@ body.t2i-minimal .splitter-bar:hover {
     background-color: color-mix(in srgb, var(--t2i-accent) 50%, transparent) !important;
     box-shadow: none !important;
 }
-body.t2i-minimal .t2i-split-quickbutton {
-    color: var(--t2i-text-3);
-    width: 22px;
-    height: 22px;
-    line-height: 20px;
-    font-size: 14px;
-    text-align: center;
-    border: 1px solid var(--t2i-line);
-    border-radius: 6px;
-    background: var(--t2i-card-solid);
-}
-body.t2i-minimal .t2i-split-quickbutton:hover {
-    color: var(--t2i-text);
-    background-color: var(--t2i-field-hover);
-}
 
 /* ---------- Left: parameters ---------- */
 
@@ -1117,6 +1102,10 @@ body.t2i-minimal.large-window .alt_prompt_textbox {
 }
 body.t2i-minimal.large-window .alt_prompt_textboxes textarea + br + textarea {
     margin-top: 2px;
+    /* Keeps typed text clear of the token counter. */
+    padding-right: 50px;
+}
+body.t2i-minimal.large-window .alt_prompt_textboxes textarea + br + textarea:not(:placeholder-shown) {
     padding-right: 130px;
 }
 body.t2i-minimal.large-window .alt-text-tokencount-wrapper {

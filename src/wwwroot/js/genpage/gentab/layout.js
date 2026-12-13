@@ -118,9 +118,7 @@ class GenTabLayout {
     constructor() {
         this.leftSplitBar = getRequiredElementById('t2i-top-split-bar');
         this.rightSplitBar = getRequiredElementById('t2i-top-2nd-split-bar');
-        this.leftSplitBarButton = getRequiredElementById('t2i-top-split-quickbutton');
         this.bottomSplitBar = getRequiredElementById('t2i-mid-split-bar');
-        this.bottomSplitBarButton = getRequiredElementById('t2i-mid-split-quickbutton');
         this.topSection = getRequiredElementById('t2i_top_bar');
         this.bottomBar = getRequiredElementById('t2i_bottom_bar');
         this.bottomBarContent = getRequiredElementById('t2i_bottom_bar_content');
@@ -689,8 +687,6 @@ class GenTabLayout {
         setCookie('barspot_pageBarMidPx', this.bottomSectionBarPos, 365);
         setCookie('barspot_imageEditorSizeBar', this.imageEditorBarPos, 365);
         this.toolContainer.style.minHeight = `calc(100% - ${this.toolContainer.getBoundingClientRect().top - this.toolContainer.parentElement.getBoundingClientRect().top}px - 1.5rem)`;
-        this.leftSplitBarButton.innerHTML = leftShut ? '&#x21DB;' : '&#x21DA;';
-        this.bottomSplitBarButton.innerHTML = bottomShut ? '&#x290A;' : '&#x290B;';
         if (this.isSmallWindow) {
             this.reapplyMobilePositions(rootTop, viewH);
         }
@@ -877,9 +873,6 @@ class GenTabLayout {
             if (this.isSmallWindow) {
                 return;
             }
-            if (e.target == this.bottomSplitBarButton) {
-                return;
-            }
             this.bottomBarDrag = true;
             this.setBottomShut(false);
             e.preventDefault();
@@ -888,35 +881,33 @@ class GenTabLayout {
             if (this.isSmallWindow) {
                 return;
             }
-            if (e.target == this.bottomSplitBarButton) {
-                return;
-            }
             this.bottomBarDrag = true;
             this.setBottomShut(false);
             e.preventDefault();
         }, true);
-        this.bottomSplitBarButton.addEventListener('click', (e) => {
-            e.preventDefault();
-            this.bottomBarDrag = false;
-            if (this.isSmallWindow) {
-                return;
-            }
-            this.setBottomShut(!this.bottomShut);
-            this.bottomSectionBarPos = Math.max(this.bottomSectionBarPos, 400);
-            this.reapplyPositions();
-        }, true);
-        this.leftSplitBarButton.addEventListener('click', (e) => {
-            e.preventDefault();
-            this.leftBarDrag = false;
-            if (this.isSmallWindow) {
-                return;
-            }
-            this.setLeftShut(!this.leftShut);
-            this.leftSectionBarPos = Math.max(this.leftSectionBarPos, 400);
-            this.reapplyPositions();
-            triggerChangeFor(this.altText);
-            triggerChangeFor(this.altNegText);
-        }, true);
+        // Double-clicking a panel edge puts that panel back to its default size.
+        let resetOnDoubleClick = (bar, reset) => {
+            bar.addEventListener('dblclick', (e) => {
+                e.preventDefault();
+                if (this.isSmallWindow) {
+                    return;
+                }
+                reset();
+                this.reapplyPositions();
+                triggerChangeFor(this.altText);
+                triggerChangeFor(this.altNegText);
+            }, true);
+        };
+        resetOnDoubleClick(this.leftSplitBar, () => {
+            this.leftSectionBarPos = -1;
+            this.setLeftShut(false);
+        });
+        resetOnDoubleClick(this.rightSplitBar, () => this.rightSectionBarPos = -1);
+        resetOnDoubleClick(this.bottomSplitBar, () => {
+            this.bottomSectionBarPos = -1;
+            this.setBottomShut(false);
+        });
+        resetOnDoubleClick(this.editorSizebar, () => this.imageEditorBarPos = -1);
         let moveEvt = (e, x, y) => {
             let offX = x;
             offX = Math.min(Math.max(offX, 100), window.innerWidth - 10);
