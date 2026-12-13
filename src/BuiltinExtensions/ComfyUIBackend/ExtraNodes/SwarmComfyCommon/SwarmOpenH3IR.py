@@ -105,6 +105,8 @@ class SwarmOpenH3IRPrompt:
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("prompt",)
     FUNCTION = "compile"
+    # An output node is always visited, even when cached, so SwarmUI always receives the brief for the metadata.
+    OUTPUT_NODE = True
     DESCRIPTION = "Compiles a prompt and its references into a MiniMax H3 brief with OpenH3-IR, using a local language model only."
 
     def compile(self, prompt, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets):
@@ -145,7 +147,7 @@ class SwarmOpenH3IRPrompt:
         if document.fell_back:
             print(f"[Swarm] OpenH3-IR fell back to a basic draft: {document.fallback_reason}")
         print(f"[Swarm] OpenH3-IR compiled brief:\n{document.prompt}")
-        return (document.prompt,)
+        return {"ui": {"swarm_openh3ir_prompt": [document.prompt]}, "result": (document.prompt,)}
 
 
 install_guard()

@@ -223,6 +223,27 @@ public abstract class ComfyUIAPIAbstractBackend : AbstractT2IBackend
     {
     }
 
+    /// <summary>Makes the output metadata show the OpenH3-IR brief as the 'prompt', keeping the typed text as 'original_prompt' (which 'Reuse Parameters' restores).</summary>
+    public static void RecordOpenH3IRPrompt(T2IParamInput user_input, string brief)
+    {
+        void apply(JObject metadata)
+        {
+            if (metadata["sui_image_params"] is not JObject parameters)
+            {
+                return;
+            }
+            if (metadata["sui_extra_data"] is not JObject extra)
+            {
+                extra = [];
+                metadata["sui_extra_data"] = extra;
+            }
+            extra["original_prompt"] ??= parameters["prompt"];
+            parameters["prompt"] = brief;
+        }
+        // A new list, because clones of an input (eg other images of the same request) share the old one.
+        user_input.MetadataModifiers = [.. user_input.MetadataModifiers, apply];
+    }
+
     /// <summary>Runs a job with live feedback (progress updates, previews, etc.)</summary>
     /// <param name="workflow">The workflow JSON to use.</param>
     /// <param name="batchId">Local batch-ID for this generation.</param>
@@ -447,6 +468,12 @@ public abstract class ComfyUIAPIAbstractBackend : AbstractT2IBackend
                                 yieldProgressUpdate();
                                 break;
                             case "executed":
+                                if (json["data"]["output"] is JObject nodeOutput && nodeOutput["swarm_openh3ir_prompt"] is JArray brief && brief.Count > 0)
+                                {
+                                    // Sent early in the run by the OpenH3-IR node, so it must not count as the job finishing.
+                                    RecordOpenH3IRPrompt(user_input, $"{brief[0]}");
+                                    break;
+                                }
                                 nodesDone = expectedNodes;
                                 curPercent = 1;
                                 yieldProgressUpdate();

@@ -595,7 +595,7 @@ These apply to the main model and also to H3 used as the video model of Image To
 - Or use your own server (Ollama, LM Studio...), with vision support if you attach pictures or videos. SwarmUI only allows `127.0.0.1`/`localhost` addresses.
 - Attached prompt images, videos, and audio are sent as references. With none attached, the Init Image and Video End Image are sent as first and last frames.
 - `@speaks("...")` in the prompt locks a line of dialogue word for word. Video references need `ffmpeg` installed.
-- The compiled brief is printed in the ComfyUI log.
+- The compiled brief is saved as the `Prompt` in the video's metadata (your own text is kept as `original_prompt`, which `Reuse Parameters` restores), and printed in the ComfyUI log.
 - The third-party pack is pinned to a reviewed commit and `open-h3-ir==0.4.1`. Its own ComfyUI nodes also work in the Comfy Workflow tab, under the same local-only restriction.
 
 ### MiniMax H3 Image Generation
