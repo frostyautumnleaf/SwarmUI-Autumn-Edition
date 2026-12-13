@@ -16,13 +16,14 @@
                             <input type="text translate" class="main_inputs_filter auto-text" id="main_inputs_filter" oninput="hideUnsupportableParams()" placeholder="Filter parameters..." />
                             <span class="clear_input_icon" id="clear_input_icon" onclick="clearParamFilterInput()">&#x2715;</span>
                         </div>
+                        <label class="t2i-advanced-toggle">
+                            <span class="translate">Advanced options</span>
+                            <span class="t2i-advanced-count" id="advanced_hidden_count"></span>
+                            <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="advanced_options_checkbox" onclick="toggle_advanced()" autocomplete="off"/><div class="auto-slider-toggle-content"></div></span>
+                        </label>
                         <div id="main_inputs_area"></div>
                         <div id="main_inputs_area_hidden" class="main_inputs_area_hidden"></div>
                         <div style="height: 10rem;"></div> <!-- Spacer -->
-                    </div>
-                    <div class="advanced_input_checkbox">
-                        <input type="checkbox" id="advanced_options_checkbox" onclick="toggle_advanced()"/>
-                        <span onclick="toggle_advanced_checkbox_manual()"><span class="translate">Display Advanced Options?</span> <span id="advanced_hidden_count"></span></span>
                     </div>
                 </div>
             </div>

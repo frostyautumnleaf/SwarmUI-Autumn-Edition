@@ -1046,12 +1046,6 @@ function toggle_advanced() {
     hideUnsupportableParams();
 }
 
-function toggle_advanced_checkbox_manual() {
-    let toggler = getRequiredElementById('advanced_options_checkbox');
-    toggler.checked = !toggler.checked;
-    toggle_advanced();
-}
-
 /** Adds prompt image, audio, and video data and metadata from an added-image-area to a generation input. */
 function addPromptMediaToInput(input, addedImageArea, extraMetadata) {
     let mediaTypes = { IMG: 'promptimages', AUDIO: 'promptaudios', VIDEO: 'promptvideos' };
@@ -1580,7 +1574,7 @@ function hideUnsupportableParams() {
     for (let callback of hideParamCallbacks) {
         callback(groups);
     }
-    getRequiredElementById('advanced_hidden_count').innerText = `(${advancedCount})`;
+    getRequiredElementById('advanced_hidden_count').innerText = `${advancedCount}`;
     for (let group in groups) {
         let groupData = groups[group];
         let groupElem = getRequiredElementById(`auto-group-${group}`);
