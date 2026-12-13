@@ -51,6 +51,19 @@ public static class OpenH3IRLocalLLM
     /// <summary>Context size. OpenH3-IR's writing calls ask for up to 20000 output tokens on top of prompts of over 10000, so this leaves room for both.</summary>
     public const int ContextSize = 40960;
 
+    /// <summary>Number of physical CPU cores, or 0 if unknown (only Linux is read).</summary>
+    public static int PhysicalCores()
+    {
+        const string cpus = "/sys/devices/system/cpu";
+        if (!Directory.Exists(cpus))
+        {
+            return 0;
+        }
+        // Hardware threads of one core report the same sibling list, so the distinct lists count the cores.
+        return Directory.EnumerateDirectories(cpus, "cpu*").Select(d => $"{d}/topology/thread_siblings_list")
+            .Where(File.Exists).Select(f => File.ReadAllText(f).Trim()).Distinct().Count();
+    }
+
     /// <summary>Finds the vision projector beside a model file, or null if the folder has none. With several, the one whose name best matches the model wins.</summary>
     public static string FindMMProj(string model)
     {
@@ -213,6 +226,13 @@ public static class OpenH3IRLocalLLM
             // Reasoning off is what OpenH3-IR recommends. It sets temperature itself on each request and recommends no other sampling values, so those stay at llama.cpp's defaults.
             List<string> arguments = ["-m", model, "--host", "127.0.0.1", "--port", $"{Port}", "-c", $"{ContextSize}", "-np", "1", "--device", "none", "-ngl", "0",
                 "--offline", "--no-webui", "--jinja", "--reasoning", "off", "-a", "openh3ir-local"];
+            // Benchmarked on an 8-core/16-thread CPU: writing is fastest on the physical cores (llama.cpp's default), while reading prompts
+            // was 10-20% faster with 1.5x as many threads. Using every hardware thread for writing halved its speed.
+            int cores = PhysicalCores();
+            if (cores > 0 && Environment.ProcessorCount >= cores * 2)
+            {
+                arguments.AddRange(["-tb", $"{cores * 3 / 2}"]);
+            }
             if (projector is not null)
             {
                 arguments.AddRange(["--mmproj", projector, "--no-mmproj-offload"]);
