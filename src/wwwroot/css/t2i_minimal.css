@@ -1084,7 +1084,25 @@ body.t2i-minimal .alt-interrupt:not(.interrupt-button-none):hover {
     background: rgba(244, 63, 94, 0.28) !important;
     color: #ffffff !important;
 }
-/* Desktop: a short prompt bar, with the token counter in its bottom right corner. */
+/* Each prompt box carries its own token counter in its bottom right corner. */
+body.t2i-minimal .alt-prompt-box {
+    position: relative;
+}
+body.t2i-minimal .alt-prompt-box .alt_prompt_textbox {
+    display: block;
+    /* Keeps typed text clear of the counter. */
+    padding-right: 64px;
+}
+body.t2i-minimal .alt-prompt-box .alt-text-tokencount {
+    position: absolute;
+    top: auto;
+    left: auto;
+    right: 8px;
+    bottom: 5px;
+    white-space: nowrap;
+    line-height: 1.4;
+}
+/* Desktop: a short prompt bar. */
 body.t2i-minimal.large-window .alt_prompt_region {
     padding-top: 4px;
     padding-bottom: 4px;
@@ -1092,39 +1110,9 @@ body.t2i-minimal.large-window .alt_prompt_region {
 body.t2i-minimal.large-window .alt_prompt_extra_area:not(:has(.alt-prompt-image-container)) {
     display: none;
 }
-body.t2i-minimal.large-window .alt_prompt_textboxes br {
-    display: none;
-}
 body.t2i-minimal.large-window .alt_prompt_textbox {
-    display: block;
     padding-top: 5px;
     padding-bottom: 5px;
-}
-body.t2i-minimal.large-window .alt_prompt_textboxes textarea + br + textarea {
-    margin-top: 2px;
-    /* Keeps typed text clear of the token counter. */
-    padding-right: 50px;
-}
-body.t2i-minimal.large-window .alt_prompt_textboxes textarea + br + textarea:not(:placeholder-shown) {
-    padding-right: 130px;
-}
-body.t2i-minimal.large-window .alt-text-tokencount-wrapper {
-    order: 1;
-    align-self: flex-end;
-    left: 0 !important;
-    top: 0 !important;
-}
-body.t2i-minimal.large-window .alt-text-tokencount {
-    position: absolute;
-    top: auto !important;
-    left: auto !important;
-    right: 8px;
-    bottom: 6px;
-    white-space: nowrap;
-    line-height: 1.4;
-}
-body.t2i-minimal.large-window .alt-prompt-buttons-wrapper {
-    order: 2;
 }
 /* The base theme gives the + button's wrapper no height, which leaves the button hanging below centre. */
 body.t2i-minimal.large-window .alt-text-add-button-wrapper {

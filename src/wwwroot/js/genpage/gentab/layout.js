@@ -1174,14 +1174,7 @@ class GenTabLayout {
                 inputNegPrompt.value = this.altNegText.value;
             }
             setCookie(`lastparam_input_negativeprompt`, this.altNegText.value, getParamMemoryDays());
-            let negTokCount = getRequiredElementById('alt_negtext_tokencount');
-            if (this.altNegText.value == '') {
-                negTokCount.style.display = 'none';
-            }
-            else {
-                negTokCount.style.display = '';
-            }
-            textPromptDoCount(this.altNegText, negTokCount, ', Neg: ');
+            textPromptDoCount(this.altNegText, getRequiredElementById('alt_negtext_tokencount'));
             monitorPromptChangeForEmbed(this.altNegText.value, 'negative');
         });
         this.altNegText.addEventListener('input', () => {

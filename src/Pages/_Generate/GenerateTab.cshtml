@@ -103,15 +103,15 @@
                     <span class="alt-text-add-button-wrapper">
                         <span class="basic-button alt-text-add-button" id="alt_text_add_button">+</span>
                     </span>
-                    <span class="alt-text-tokencount-wrapper">
-                        <span class="auto-input-prompt-tokencount alt-text-tokencount">
-                            <span id="alt_text_tokencount" title="Prompt's Text-Encoder token count / chunk-size">0/75</span><span id="alt_negtext_tokencount" style="display:none" title="Negative prompt's Text-Encoder token count / chunk-size">Neg: 0/75</span>
-                        </span>
-                    </span>
                     <div class="alt_prompt_textboxes">
-                        <textarea id="alt_prompt_textbox" class="alt_prompt_textbox translate" rows="1" placeholder="Type your prompt here... (or, drag/paste an image in to use Image Prompting)" onpaste="imagePromptImagePaste(arguments[0])"></textarea>
-                        <br>
-                        <textarea id="alt_negativeprompt_textbox" class="alt_prompt_textbox translate" rows="1" placeholder="Optionally, type a negative prompt here..."></textarea>
+                        <div class="alt-prompt-box">
+                            <textarea id="alt_prompt_textbox" class="alt_prompt_textbox translate" rows="1" placeholder="Type your prompt here... (or, drag/paste an image in to use Image Prompting)" onpaste="imagePromptImagePaste(arguments[0])"></textarea>
+                            <span class="auto-input-prompt-tokencount alt-text-tokencount" id="alt_text_tokencount" title="Prompt's Text-Encoder token count / chunk-size">0/75</span>
+                        </div>
+                        <div class="alt-prompt-box">
+                            <textarea id="alt_negativeprompt_textbox" class="alt_prompt_textbox translate" rows="1" placeholder="Optionally, type a negative prompt here..."></textarea>
+                            <span class="auto-input-prompt-tokencount alt-text-tokencount" id="alt_negtext_tokencount" title="Negative prompt's Text-Encoder token count / chunk-size">0/75</span>
+                        </div>
                     </div>
                     <div class="alt-prompt-buttons-wrapper">
                         <button class="alt-prompt-buttons alt-prompt-generate-button basic-button translate" id="alt_generate_button" oncontextmenu="doPopover('generate'); return false;" onclick="mainGenHandler.doGenerateButton(event)">Generate</button>
