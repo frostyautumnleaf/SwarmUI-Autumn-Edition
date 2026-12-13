@@ -279,7 +279,7 @@ function describeOutputFile(image) {
     let aspectRatio = parsedMeta.sui_image_params?.width && parsedMeta.sui_image_params?.height ? parsedMeta.sui_image_params.width / parsedMeta.sui_image_params.height : null;
     let slash = name.lastIndexOf('/');
     let card = { title: name.substring(slash + 1), path: name.substring(0, Math.max(slash, 0)), text: formattedMetadata };
-    return { name, description, card, buttons, 'image': imageSrc, 'dragimage': dragImage, className: parsedMeta.is_starred ? 'image-block-starred' : '', searchable, display: name, detail_list, aspectRatio };
+    return { name, description, card, buttons, 'image': imageSrc, 'dragimage': dragImage, className: parsedMeta.is_starred ? 'sui-history-entry image-block-starred' : 'sui-history-entry', searchable, display: name, detail_list, aspectRatio };
 }
 
 function selectOutputInHistory(image, div) {

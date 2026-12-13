@@ -1823,6 +1823,15 @@ body.t2i-minimal .model-block .model-block-menu-button {
 body.t2i-minimal .model-block:hover .model-block-menu-button {
     opacity: 1;
 }
+/* History: the menu button stays out of the way until the pointer is over its generation. Touch screens have no hover, so keep it there. */
+@media (hover: hover) {
+    body.t2i-minimal .sui-history-entry .model-block-menu-button {
+        opacity: 0;
+    }
+    body.t2i-minimal .sui-history-entry:hover .model-block-menu-button {
+        opacity: 1;
+    }
+}
 
 /* ---------- Popovers, modals and menus ---------- */
 
