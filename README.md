@@ -6,7 +6,7 @@
 
 Built on [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI) by mcmonkey4eva
 
-[Screenshots](#screenshots) · [What is different](#what-is-different) · [Quick start](#quick-start) · [Credits](#credits-and-license)
+[Screenshots](#screenshots) · [Themes](#themes) · [What is different](#what-is-different) · [Quick start](#quick-start) · [Credits](#credits-and-license)
 
 <img src=".github/images/studio.jpg" alt="The Generate page: parameters on the left, the current image in the middle, the batch on the right and history below" width="100%">
 
@@ -23,6 +23,20 @@ Built on [SwarmUI](https://github.com/mcmonkeyprojects/SwarmUI) by mcmonkey4eva
 <td colspan="2"><img src=".github/images/prompts.jpg" alt="The Prompts tab with saved prompt cards"><p align="center"><b>Prompts</b><br>Save a prompt pair once, then drag its card onto the composer.</p></td>
 </tr>
 </table>
+
+## Themes
+
+The screenshots above use **Modern Dark**, the default. **Modern Dark (Solid)** is the same design for those who want a stiller, flatter screen.
+
+<img src=".github/images/studio-solid.jpg" alt="The Generate page in the Modern Dark (Solid) theme: opaque panels on a dark background with a dot pattern" width="100%">
+
+| | Modern Dark | Modern Dark (Solid) |
+|---|---|---|
+| Background | Soft coloured glows that drift slowly | Plain dark with a fine dot pattern |
+| Panels | Let the glow show through | Opaque |
+| Activity colour | Controls and glows change with it | Controls and accent dots change with it |
+
+The activity colour is indigo when idle, amber while generating, green on success and red on an error. Switch themes under **User → User Settings → Theme**; the change applies right away.
 
 ## Made with it
 
