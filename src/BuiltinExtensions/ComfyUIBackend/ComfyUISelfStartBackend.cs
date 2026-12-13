@@ -83,6 +83,14 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
     public static ConcurrentDictionary<string, string> ComfyNodeGitPins = new()
     {
         // Example: ["ComfyUI-TeaCache"] = "b3429ef3dea426d2f167e348b44cd2f5a3674e7d"
+        // OpenH3-IR is pinned to the reviewed commit, so that unreviewed code is never pulled in automatically.
+        ["ComfyUI-OpenH3-IR"] = "8660988b033d427f346e72fdbcf2d45ede48edbe"
+    };
+
+    /// <summary>Node folders whose python requirements are replaced by an exact pinned package, instead of the repo's own 'requirements.txt'.</summary>
+    public static ConcurrentDictionary<string, string> ComfyNodePipPins = new()
+    {
+        ["ComfyUI-OpenH3-IR"] = "open-h3-ir==0.4.1"
     };
 
     /// <summary>The current version of the comfy frontend package that has been confirmed to not break.</summary>
@@ -143,9 +151,15 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
             AddLoadStatus($"Node folder '{folderName}' does not exist, will clone it...");
             string response = await Utilities.RunGitProcess($"clone {url}", nodePath);
             AddLoadStatus($"Node clone response for {folderName}: {response.Trim()}");
+            if (ComfyNodeGitPins.TryGetValue(folderName, out string pin))
+            {
+                string resetResponse = await Utilities.RunGitProcess($"reset --hard {pin}", $"{nodePath}/{folderName}");
+                AddLoadStatus($"Node pinned to {pin} for {folderName}: {resetResponse.Trim()}");
+            }
             string reqFile = $"{nodePath}/{folderName}/requirements.txt";
+            bool hasPipPin = ComfyNodePipPins.TryGetValue(folderName, out string pipPin);
             ComfyUISelfStartBackend[] backends = [.. Program.Backends.RunningBackendsOfType<ComfyUISelfStartBackend>()];
-            if (File.Exists(reqFile) && backends.Any())
+            if ((hasPipPin || File.Exists(reqFile)) && backends.Any())
             {
                 AddLoadStatus("Will shutdown any/all comfy backends to allow an install...");
                 Task[] tasks = [.. backends.Select(b => Program.Backends.ShutdownBackendCleanly(b.BackendData))];
@@ -161,7 +175,7 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
                     }
                     string cacheOption = skipPipCache ? " --no-cache-dir" : "";
                     await DoLibFixes(false, false); // Some nodes have cursed deps, so we hack-around a pre-fix here
-                    Process p = backends.FirstOrDefault().DoPythonCall($"-s -m pip install{cacheOption} -r {path}");
+                    Process p = backends.FirstOrDefault().DoPythonCall(hasPipPin ? $"-s -m pip install{cacheOption} {pipPin}" : $"-s -m pip install{cacheOption} -r {path}");
                     NetworkBackendUtils.ReportLogsFromProcess(p, $"ComfyUI (Requirements Install - {folderName})", "");
                     await p.WaitForExitAsync(Program.GlobalProgramCancel);
                     AddLoadStatus($"Requirement install {reqFile} done.");

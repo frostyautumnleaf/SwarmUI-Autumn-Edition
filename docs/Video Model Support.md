@@ -586,6 +586,18 @@ Once installed, an `H3 Optimizations` group appears inside `Advanced Video` (swi
 
 These apply to the main model and also to H3 used as the video model of Image To Video. Not covered: the pack's `H3 VSA Attention (FastH3)` and `H3 AIMDO Residency Limiter` nodes (VSA-trained checkpoints and diagnostics only), and MiniMax H3 Image models.
 
+### MiniMax H3 OpenH3-IR
+
+[OpenH3-IR](<https://github.com/ruashots/open-h3-ir>) rewrites a plain prompt plus its references into the structured brief H3 is built to read. With a MiniMax H3 model selected, click `Install OpenH3-IR` under `Advanced Video`, then switch on the `OpenH3 IR` group.
+
+- It needs a language model on the same machine. `Set up local CPU LLM` in the group installs one: the newest llama.cpp CPU build plus Qwen3-VL 4B (about 3 GB), started automatically when `OpenH3 IR LLM URL` is left empty.
+- To use your own GGUF with the built-in server, set `OpenH3 IR Model Path`; an `mmproj` file in the same folder is picked up automatically. OpenH3-IR was developed with Qwen3.6 27B (4-bit, vision), which is much slower on CPU than the default.
+- Or use your own server (Ollama, LM Studio...), with vision support if you attach pictures or videos. SwarmUI only allows `127.0.0.1`/`localhost` addresses.
+- Attached prompt images, videos, and audio are sent as references. With none attached, the Init Image and Video End Image are sent as first and last frames.
+- `@speaks("...")` in the prompt locks a line of dialogue word for word. Video references need `ffmpeg` installed.
+- The compiled brief is printed in the ComfyUI log.
+- The third-party pack is pinned to a reviewed commit and `open-h3-ir==0.4.1`. Its own ComfyUI nodes also work in the Comfy Workflow tab, under the same local-only restriction.
+
 ### MiniMax H3 Image Generation
 
 You can generate images with MiniMax H3 in Swarm by just setting Frames to `2`. This similar to other video models, with a key exception: H3 will actually generate 5 frames, and then discard 4. While direct single-frame generation is possible in H3, quality suffers severely as it is not a trained case.

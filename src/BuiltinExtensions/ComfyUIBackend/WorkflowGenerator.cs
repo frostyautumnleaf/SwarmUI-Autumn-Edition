@@ -2521,6 +2521,87 @@ public partial class WorkflowGenerator
     }
 
     /// <summary>Creates a "CLIPTextEncode" or equivalent node for the given input.</summary>
+    /// <summary>If the OpenH3 IR group is enabled, creates the node that compiles the prompt (with its references) into an H3 brief, and returns a link to it. Otherwise returns the prompt text unchanged.</summary>
+    public JToken CreateOpenH3IRPrompt(string prompt)
+    {
+        if (!Features.Contains("openh3ir") || RestrictCustomNodes || string.IsNullOrWhiteSpace(prompt) || !UserInput.TryGet(ComfyUIBackendExtension.OpenH3IRCreativity, out string creativity))
+        {
+            return prompt;
+        }
+        string url = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMUrl, "");
+        string model = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMModel, "");
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            // The built-in server holds exactly one model, so no model name is needed.
+            url = OpenH3IRLocalLLM.EnsureRunning(UserInput.Get(ComfyUIBackendExtension.OpenH3IRModelPath, "")).GetAwaiter().GetResult();
+            model = "";
+        }
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri parsed) || !parsed.IsLoopback)
+        {
+            throw new SwarmUserErrorException($"OpenH3 IR LLM URL '{url}' is not local. Use an address on this machine, like http://127.0.0.1:11434/v1");
+        }
+        JArray assets = [];
+        void addAsset(string kind, string role, MediaFile file)
+        {
+            assets.Add(new JObject() { ["kind"] = kind, ["role"] = role, ["ext"] = file.Type.Extension, ["data"] = file.AsBase64 });
+        }
+        if (UserInput.TryGet(T2IParamTypes.PromptImages, out List<Image> images))
+        {
+            foreach (Image image in images.Take(9))
+            {
+                addAsset("image", UserInput.Get(ComfyUIBackendExtension.OpenH3IRImageRole, "subject"), image);
+            }
+        }
+        if (UserInput.TryGet(T2IParamTypes.PromptVideos, out List<VideoFile> videos))
+        {
+            foreach (VideoFile video in videos.Take(3))
+            {
+                addAsset("video", UserInput.Get(ComfyUIBackendExtension.OpenH3IRVideoRole, "subject"), video);
+            }
+        }
+        if (UserInput.TryGet(T2IParamTypes.PromptAudios, out List<AudioFile> audios))
+        {
+            foreach (AudioFile audio in audios.Take(3))
+            {
+                addAsset("audio", UserInput.Get(ComfyUIBackendExtension.OpenH3IRAudioRole, "bgm"), audio);
+            }
+        }
+        // First/last frames and free references are separate H3 modes, so frames only count when nothing else is attached.
+        if (assets.Count == 0)
+        {
+            if (UserInput.TryGet(T2IParamTypes.InitImage, out Image first))
+            {
+                addAsset("image", "frame_anchor_first", first);
+            }
+            if (UserInput.TryGet(T2IParamTypes.VideoEndImage, out Image last))
+            {
+                addAsset("image", "frame_anchor_last", last);
+            }
+        }
+        int frames = MainVideoFrames(UserInput.Get(T2IParamTypes.VideoFrames, 124));
+        string trackerId = $"__openh3ir____{prompt}";
+        if (!NodeHelpers.TryGetValue(trackerId, out string node))
+        {
+            node = CreateNode("SwarmOpenH3IRPrompt", new JObject()
+            {
+                ["prompt"] = prompt,
+                ["seconds"] = Math.Max(0.2, frames / (double)UserInput.Get(T2IParamTypes.VideoFPS, 24)),
+                ["aspect"] = $"{UserInput.GetImageWidth()}:{UserInput.GetImageHeight()}",
+                ["creativity"] = creativity,
+                ["effort"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IREffort, "standard"),
+                ["no_music"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRNoMusic, false),
+                ["shots"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRShots, 0),
+                ["seed"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRSeed, 7),
+                ["llm_url"] = url,
+                ["llm_model"] = model,
+                ["direction"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRDirection, ""),
+                ["assets"] = assets.ToString(Newtonsoft.Json.Formatting.None)
+            });
+            NodeHelpers[trackerId] = node;
+        }
+        return new JArray() { node, 0 };
+    }
+
     public JArray CreateConditioningDirect(string prompt, JArray clip, T2IModel model, bool isPositive, string id = null, JArray attachImages = null, int steps = -1)
     {
         int width = UserInput.GetImageWidth();
@@ -2635,6 +2716,8 @@ public partial class WorkflowGenerator
             }
         }
         bool wantsSwarmCustom = Features.Contains("variation_seed") && (needsAdvancedEncode || (UserInput.TryGet(T2IParamTypes.FluxGuidanceScale, out _) && HasFluxGuidance()) || IsHunyuanVideoSkyreels() || attachImages is not null || minimaxRefs is not null);
+        // With OpenH3-IR enabled, the text handed to the H3 encoder is a link to the compiled brief instead of the typed prompt.
+        JToken promptInput = isPositive && IsMiniMaxH3() ? CreateOpenH3IRPrompt(prompt) : prompt;
         JArray qwenImage;
         if (IsAceStep15())
         {
@@ -2924,7 +3007,7 @@ public partial class WorkflowGenerator
                 ["clip"] = clip,
                 ["lora_hooks"] = CreateDynamicLoraHooks(),
                 ["steps"] = steps,
-                ["prompt"] = prompt,
+                ["prompt"] = promptInput,
                 ["width"] = enhance ? (int)Utilities.RoundToPrecision(width * mult, 64) : width,
                 ["height"] = enhance ? (int)Utilities.RoundToPrecision(height * mult, 64) : height,
                 ["target_width"] = width,
@@ -2954,7 +3037,7 @@ public partial class WorkflowGenerator
             node = CreateNode("CLIPTextEncode", new JObject()
             {
                 ["clip"] = clip,
-                ["text"] = prompt
+                ["text"] = promptInput
             }, id);
         }
         if (UserInput.TryGet(isPositive ? T2IParamTypes.ConditioningMultiplier : T2IParamTypes.NegativeConditioningMultiplier, out double condMultiplier) && condMultiplier != 1)
