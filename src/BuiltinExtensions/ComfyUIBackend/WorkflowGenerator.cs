@@ -2522,9 +2522,10 @@ public partial class WorkflowGenerator
 
     /// <summary>Creates a "CLIPTextEncode" or equivalent node for the given input.</summary>
     /// <summary>If the OpenH3 IR group is enabled, creates the node that compiles the prompt (with its references) into an H3 brief, and returns a link to it. Otherwise returns the prompt text unchanged.</summary>
-    public JToken CreateOpenH3IRPrompt(string prompt)
+    public JToken CreateOpenH3IRPrompt(string prompt, int clipFrames = -1)
     {
-        if (!Features.Contains("openh3ir") || RestrictCustomNodes || string.IsNullOrWhiteSpace(prompt) || !UserInput.TryGet(ComfyUIBackendExtension.OpenH3IRCreativity, out string creativity))
+        // With the H3 Extender, only its own per-clip calls compile; the unused main conditioning would otherwise trigger a second, slow compile.
+        if ((clipFrames <= 0 && UsesH3Extender()) || !Features.Contains("openh3ir") || RestrictCustomNodes || string.IsNullOrWhiteSpace(prompt) || !UserInput.TryGet(ComfyUIBackendExtension.OpenH3IRCreativity, out string creativity))
         {
             return prompt;
         }
@@ -2578,8 +2579,8 @@ public partial class WorkflowGenerator
                 addAsset("image", "frame_anchor_last", last);
             }
         }
-        int frames = MainVideoFrames(UserInput.Get(T2IParamTypes.VideoFrames, 124));
-        string trackerId = $"__openh3ir____{prompt}";
+        int frames = clipFrames > 0 ? clipFrames : MainVideoFrames(UserInput.Get(T2IParamTypes.VideoFrames, 124));
+        string trackerId = $"__openh3ir____{frames}__{prompt}";
         if (!NodeHelpers.TryGetValue(trackerId, out string node))
         {
             node = CreateNode("SwarmOpenH3IRPrompt", new JObject()

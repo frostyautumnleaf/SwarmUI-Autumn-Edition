@@ -1514,6 +1514,17 @@ public class WorkflowGeneratorSteps
         }, -5.7);
         #endregion
         #endregion
+        #region H3 Extender
+        AddStep(g =>
+        {
+            if (g.UsesH3Extender())
+            {
+                // The Extender does its own conditioning, sampling, and decoding for every clip, so it replaces the rest of the workflow.
+                g.CreateH3ExtendedVideo();
+                g.SkipFurtherSteps = true;
+            }
+        }, -5.5);
+        #endregion
         #region Sampler
         AddStep(g =>
         {

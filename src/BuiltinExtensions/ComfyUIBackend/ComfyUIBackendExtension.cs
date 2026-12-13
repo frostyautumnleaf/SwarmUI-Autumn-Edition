@@ -72,6 +72,7 @@ public class ComfyUIBackendExtension : Extension
         ["TeaCacheForImgGen"] = "teacache_oldvers",
         ["H3MemoryOptimization"] = "h3_optimizations",
         ["OpenH3IRCompile"] = "openh3ir",
+        ["MiniMaxH3Extender"] = "h3_extender",
         ["OverrideCLIPDevice"] = "set_clip_device"
     };
 
@@ -129,6 +130,11 @@ public class ComfyUIBackendExtension : Extension
         {
             FeaturesSupported.UnionWith(["teacache"]);
             FeaturesDiscardIfNotFound.UnionWith(["teacache"]);
+        }
+        if (Directory.Exists($"{FilePath}DLNodes/ComfyUI_MiniMax_H3_Extender"))
+        {
+            FeaturesSupported.UnionWith(["h3_extender"]);
+            FeaturesDiscardIfNotFound.UnionWith(["h3_extender"]);
         }
         if (OpenH3IRLocalLLM.IsInstalled)
         {
@@ -711,6 +717,18 @@ public class ComfyUIBackendExtension : Extension
     /// <summary>Group for the optional H3-Optimizations custom nodes (MiniMax H3 only).</summary>
     public static T2IParamGroup GroupH3Optimizations;
 
+    /// <summary>Group for automatic video extension with MiniMax H3 Extender.</summary>
+    public static T2IParamGroup GroupH3Extender;
+
+    /// <summary>Total video length for H3 Extender, in seconds. Always sent when the group is enabled, so its presence marks the group as on.</summary>
+    public static T2IRegisteredParam<double> H3ExtenderLength;
+
+    /// <summary>Length of each generated clip, in seconds.</summary>
+    public static T2IRegisteredParam<double> H3ExtenderClipLength;
+
+    /// <summary>String parameters for H3 Extender.</summary>
+    public static T2IRegisteredParam<string> H3ExtenderContextFrames, H3ExtenderClipPrompts;
+
     /// <summary>Group for the OpenH3-IR prompt compiler (MiniMax H3 only).</summary>
     public static T2IParamGroup GroupOpenH3IR;
 
@@ -981,6 +999,22 @@ public class ComfyUIBackendExtension : Extension
             ));
         UseSparseAttention = T2IParamTypes.Register<string>(new("Use Sparse Attention", "Apply block-sparse attention to speed up generation with large inputs (especially video model such as H3).\nSol-Attn (adaptive tau) (TODO: Explain this) a training-free adaptive threshold (good general default).\n'Top-K (SLA)' (TODO: Explain this)\n'VSA' is Video Sparse Attention, (TODO: Explain this) only for VSA trained models.",
             "None", IgnoreIf: "None", Group: T2IParamTypes.GroupAdvancedModelAddons, IsAdvanced: true, Toggleable: true, GetValues: (_) => ["None", "sol///Sol-Attn", "topk///Top-K (SLA)", "vsa///VSA"], OrderPriority: 42
+            ));
+        // ================================================ H3 Extender ================================================
+        GroupH3Extender = new T2IParamGroup("H3 Extender", Toggles: true, Open: false, OrderPriority: 38, Parent: T2IParamTypes.GroupAdvancedVideo,
+            Description: "Automatic video extension for MiniMax H3, using <a target=\"_blank\" href=\"https://github.com/tritant/ComfyUI_MiniMax_H3_Extender\">MiniMax H3 Extender</a>.\nThe video is generated clip by clip, each continuing the last one's motion, until the total length is reached. Use a Ref2VA model.\nSteps, resolution, sampler, seed, LoRAs, and attached references apply. CFG and the negative prompt do not (it runs at CFG 1). Video Frames settings are ignored.");
+        string extFlags = "h3_extender,minimax_h3";
+        H3ExtenderLength = T2IParamTypes.Register<double>(new("H3 Extender Length", "Total length of the finished video, in seconds. Clips are added until this is reached.",
+            "30", Min: 1, Max: 3600, ViewMax: 180, Step: 1, ViewType: ParamViewType.SLIDER, FeatureFlag: extFlags, Group: GroupH3Extender, Permission: Permissions.ParamVideo, OrderPriority: 1, DoNotPreview: true
+            ));
+        H3ExtenderClipLength = T2IParamTypes.Register<double>(new("H3 Extender Clip Length", "Length of each clip, in seconds. Longer clips are more consistent but need more memory.",
+            "10", Min: 2, Max: 60, ViewMax: 15, Step: 0.5, ViewType: ParamViewType.SLIDER, FeatureFlag: extFlags, Group: GroupH3Extender, Permission: Permissions.ParamVideo, OrderPriority: 2, DoNotPreview: true
+            ));
+        H3ExtenderContextFrames = T2IParamTypes.Register<string>(new("H3 Extender Context Frames", "How many frames each clip takes over from the previous one to continue its motion.",
+            "22", FeatureFlag: extFlags, Group: GroupH3Extender, Permission: Permissions.ParamVideo, OrderPriority: 3, IsAdvanced: true, DoNotPreview: true, GetValues: (_) => ["5", "22", "39", "56"]
+            ));
+        H3ExtenderClipPrompts = T2IParamTypes.Register<string>(new("H3 Extender Clip Prompts", "Optional different prompts for successive clips, separated by a line containing only ---\nThe last one repeats for any remaining clips. When off, every clip uses the main prompt.",
+            "", FeatureFlag: extFlags, Group: GroupH3Extender, Permission: Permissions.ParamVideo, OrderPriority: 4, Toggleable: true, DoNotPreview: true
             ));
         // ================================================ OpenH3-IR ================================================
         GroupOpenH3IR = new T2IParamGroup("OpenH3 IR", Toggles: true, Open: false, OrderPriority: 39, Parent: T2IParamTypes.GroupAdvancedVideo,
