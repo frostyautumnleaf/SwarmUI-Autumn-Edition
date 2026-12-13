@@ -284,6 +284,8 @@ body.t2i-minimal .swarm-gen-tab-subnav .nav-link {
     align-items: center;
     padding: 0 2px;
     border: none;
+    /* A real border: an inset shadow leaks a line up the side of tabs that have a fractional width. */
+    border-bottom: 2px solid transparent;
     border-radius: 0;
     background: transparent;
     color: var(--t2i-text-3);
@@ -291,8 +293,7 @@ body.t2i-minimal .swarm-gen-tab-subnav .nav-link {
     font-weight: 600;
     letter-spacing: 0.08em;
     text-transform: uppercase;
-    box-shadow: inset 0 -2px 0 transparent;
-    transition: color 0.2s, box-shadow 0.2s;
+    transition: color 0.2s, border-color 0.2s;
 }
 body.t2i-minimal .swarm-gen-tab-subnav .nav-link:hover {
     color: var(--t2i-text-2);
@@ -301,7 +302,7 @@ body.t2i-minimal .swarm-gen-tab-subnav .nav-link:hover {
 body.t2i-minimal .swarm-gen-tab-subnav .nav-link.active {
     color: var(--t2i-text);
     background: transparent;
-    box-shadow: inset 0 -2px 0 var(--t2i-accent);
+    border-bottom-color: var(--t2i-accent);
 }
 
 /* ---------- Panels (cards) ---------- */
