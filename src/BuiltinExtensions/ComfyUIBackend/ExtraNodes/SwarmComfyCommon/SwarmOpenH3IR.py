@@ -130,7 +130,7 @@ def asset_refs(assets: str):
         yield refs
 
 
-def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction):
+def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction, constraints=()):
     """Compiles one prompt into one H3 brief."""
     import copy
     from h3ir.compile import compile_brief
@@ -139,7 +139,7 @@ def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort
     spoken = SPEAKS.findall(prompt)
     intent = SPEAKS.sub(lambda m: f'"{m.group(1)}"', prompt)
     brief = Brief(intent=intent, assets=copy.deepcopy(refs), seconds=seconds, aspect=aspect, creativity=creativity, effort=effort, silent=no_music,
-                  shots=shots or None, dialogue=[DialogueLine(text=line) for line in spoken],
+                  shots=shots or None, constraints=list(constraints), dialogue=[DialogueLine(text=line) for line in spoken],
                   director_profile={"name": "Custom", "notes": direction.strip()} if direction.strip() else None)
     document = compile_brief(brief, backend=backend, opts=ProfileOptions(name=backend_profile()), seed=seed,
                              thinking_prose=effort == "max", thinking_planning=False)
@@ -160,8 +160,8 @@ def backend_profile() -> str:
 
 
 SHARED_ASK = ("First write one line 'SCENE: ...' with everything that must look the same in every clip: each subject's appearance, "
-              "every object needed anywhere in the video (also ones only used later) and where it sits, the place, the lighting, the time of day, "
-              "and the visual style. Then write one line 'MUSIC: ...' for the background music only the audience hears, following the MiniMax H3 "
+              "every object needed anywhere in the video (also ones only used later) and where it is at the start, the place, the lighting, "
+              "the time of day, and the visual style. Write it as plain sentences about what can be seen, with no quotation marks. Then write one line 'MUSIC: ...' for the background music only the audience hears, following the MiniMax H3 "
               "guide: 1 to 3 English sentences about the instruments, speed, rhythm and changes in loudness. Do not use mood words or say what "
               "the music should make anyone feel. It is repeated for every clip, so keep it steady, with no fade in or fade out. "
               "Write 'MUSIC: N/A' if the video should have no music.")
@@ -221,7 +221,8 @@ def parse_plan(answer: str, count: int):
             found[current] = f"{found[current]} {line.strip()}".strip()
     parts = [found[n] for n in sorted(k for k in found if isinstance(k, int)) if found[n]]
     # Dialogue belongs to the parts only, so it is never spoken in every clip.
-    return parts, SPEAKS.sub("", found.get("scene", "")).strip(), SPEAKS.sub("", found.get("music", "")).strip()
+    # OpenH3-IR reads quoted words in a request as lettering to show on screen, so the shared scene carries no quotes.
+    return parts, SPEAKS.sub("", found.get("scene", "")).replace('"', "").strip(), SPEAKS.sub("", found.get("music", "")).strip()
 
 
 def fit_parts(parts, count: int, prompt: str):
@@ -259,22 +260,38 @@ def brief_ending(brief: str) -> str:
     return " ".join(sentences[-2:])
 
 
-def clip_request(section: str, scene: str, music: str, previous: str, one_take: bool) -> str:
-    """The text OpenH3-IR compiles for one clip of a longer video."""
-    lines = [section]
-    if scene:
-        lines.append("This is part of one longer continuous video. These details stay exactly the same all the way through, "
-                     f"and objects listed here are present even before they are used: {scene}")
-    if music.upper().rstrip(".") == "N/A":
-        lines.append("There is no background music anywhere in the video.")
-    elif music:
-        lines.append(f"The background music is the same throughout: {music}")
+def clip_request(section: str, scene: str, previous: str, one_take: bool):
+    """Returns (request, constraints) for one clip of a longer video.
+    The request is only what is seen and heard, because OpenH3-IR's fallback draft copies it into the brief word for word.
+    Instructions to the writing model are constraints, which never reach the video model."""
+    request = f"{section}\n{scene}" if scene else section
+    constraints = []
     if previous:
-        lines.append("This clip starts at the exact moment the previous one ended. Carry on from the same positions and directions "
-                     f"of movement, without introducing the scene again. The previous clip ended like this: {brief_ending(previous)}")
+        constraints.append("This clip is part of a longer video and starts at the exact moment the previous clip ended. Carry on from the same "
+                           "positions and directions of movement, without introducing the scene again. Do not repeat what the previous clip "
+                           f"showed, which ended like this: {brief_ending(previous)}")
     if one_take:
-        lines.append("Film it as one unbroken take: the camera never cuts to another shot or angle.")
-    return "\n".join(lines)
+        constraints.append("This is one unbroken take: the camera never cuts to another shot or angle.")
+    return request, constraints
+
+
+def shared_music(music: str, prompt: str, creativity: str, no_music: bool) -> str:
+    """The music line every clip gets, or an empty string to leave each brief's own.
+    It bypasses OpenH3-IR's checks, so base-en.txt 4.7's rules are applied here."""
+    if not music or no_music:
+        return ""
+    from h3ir.creativity import SCORE, mentions, prohibitions
+    from h3ir.validate import MOOD_WORDS
+    # A request that rules music out, or a 'restrained' one that never asked for it, gets none added.
+    if SCORE in prohibitions(prompt) or (creativity == "restrained" and SCORE not in mentions(prompt)):
+        return ""
+    if music.upper().rstrip(".") == "N/A":
+        return "N/A"
+    sentences = [sentence for sentence in re.split(r"(?<=[.!?])\s+", music.strip()) if sentence]
+    if len(sentences) > 3 or "<" in music or MOOD_WORDS.search(music):
+        print(f"[Swarm] OpenH3-IR: the shared music line breaks the H3 prompt rules, so each clip keeps its own: {music}")
+        return ""
+    return music
 
 
 def with_music(brief: str, music: str) -> str:
@@ -313,6 +330,7 @@ class SwarmOpenH3IRClipPrompts:
             "prompt": ("STRING", {"multiline": True, "default": ""}),
             "count": ("INT", {"default": 2, "min": 1, "max": MAX_CLIPS}),
             "parts": ("STRING", {"default": "[]", "tooltip": "Optional ready-made prompt per clip, as a JSON list. Empty lets the language model split the prompt."}),
+            "durations": ("STRING", {"default": "[]", "tooltip": "Optional length in seconds of each clip, as a JSON list. Empty uses 'seconds' for all."}),
             **common_inputs()}}
 
     CATEGORY = "SwarmUI/video"
@@ -321,9 +339,10 @@ class SwarmOpenH3IRClipPrompts:
     FUNCTION = "compile"
     OUTPUT_NODE = True
 
-    def compile(self, prompt, count, parts, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets):
+    def compile(self, prompt, count, parts, durations, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets):
         import comfy.model_management
         given = [str(part) for part in json.loads(parts or "[]") if str(part).strip()]
+        lengths = [float(length) for length in json.loads(durations or "[]")]
         with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs:
             scene, music = "", ""
             if given:
@@ -334,8 +353,7 @@ class SwarmOpenH3IRClipPrompts:
                 sections = [prompt]
             else:
                 sections, scene, music = plan_clips(backend, prompt, count, seconds, seed)
-            if no_music:
-                music = ""
+            music = shared_music(music, prompt, creativity, no_music)
             print(f"[Swarm] OpenH3-IR shared scene: {scene}\n[Swarm] OpenH3-IR shared music: {music}")
             # One shot per clip unless asked otherwise, so a clip does not cut away from the motion it continues.
             shots = shots or 1
@@ -345,11 +363,14 @@ class SwarmOpenH3IRClipPrompts:
                 # Each clip is slow to write, so allow 'Interrupt' between them.
                 comfy.model_management.throw_exception_if_processing_interrupted()
                 print(f"[Swarm] OpenH3-IR clip {index + 1}/{count}: {section}")
-                request = clip_request(section, scene, music, briefs[-1] if briefs else "", shots == 1 and count > 1)
-                if request not in done:
-                    brief = compile_brief_for(backend, request, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction)
-                    done[request] = with_music(brief, music) if music else brief
-                briefs.append(done[request])
+                # The last clip is usually shorter, and cut times must fall inside the clip.
+                length = lengths[index] if index < len(lengths) else seconds
+                request, constraints = clip_request(section, scene, briefs[-1] if briefs else "", shots == 1 and count > 1)
+                key = (request, tuple(constraints), length)
+                if key not in done:
+                    brief = compile_brief_for(backend, request, refs, length, aspect, creativity, effort, no_music, shots, seed, direction, constraints)
+                    done[key] = with_music(brief, music) if music else brief
+                briefs.append(done[key])
         shown = "\n\n".join(f"--- Clip {i + 1} ---\n{brief}" for i, brief in enumerate(briefs))
         return {"ui": {"swarm_openh3ir_prompt": [shown]}, "result": tuple(briefs) + ("",) * (MAX_CLIPS - len(briefs))}
 

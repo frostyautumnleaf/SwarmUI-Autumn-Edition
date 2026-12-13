@@ -168,6 +168,7 @@ public partial class WorkflowGenerator
                 irInputs["prompt"] = mainPrompt;
                 irInputs["count"] = count;
                 irInputs["parts"] = new JArray(clipPrompts).ToString(Newtonsoft.Json.Formatting.None);
+                irInputs["durations"] = new JArray(durations).ToString(Newtonsoft.Json.Formatting.None);
                 string clipsNode = CreateNode("SwarmOpenH3IRClipPrompts", irInputs);
                 for (int i = 0; i < count; i++)
                 {
@@ -180,7 +181,7 @@ public partial class WorkflowGenerator
                 for (int i = 0; i < count; i++)
                 {
                     string text = clipPrompts.Length == 0 ? mainPrompt : clipPrompts[Math.Min(i, clipPrompts.Length - 1)];
-                    prompts[$"prompt_{i + 1}"] = CreateOpenH3IRPrompt(text, clipFrames);
+                    prompts[$"prompt_{i + 1}"] = CreateOpenH3IRPrompt(text, (int)Math.Round(durations[i] * H3ExtenderFPS));
                     identity.Append($"|ir|{text}|{creativity}|{UserInput.Get(ComfyUIBackendExtension.OpenH3IRSeed, 7)}");
                 }
             }

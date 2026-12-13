@@ -2604,7 +2604,7 @@ public partial class WorkflowGenerator
         }
         return new JObject()
         {
-            ["seconds"] = Math.Max(0.2, frames / (double)UserInput.Get(T2IParamTypes.VideoFPS, 24)),
+            ["seconds"] = Math.Max(0.2, frames / (double)(UsesH3Extender() ? H3ExtenderFPS : UserInput.Get(T2IParamTypes.VideoFPS, 24))),
             ["aspect"] = $"{UserInput.GetImageWidth()}:{UserInput.GetImageHeight()}",
             ["creativity"] = creativity,
             ["effort"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IREffort, "standard"),
