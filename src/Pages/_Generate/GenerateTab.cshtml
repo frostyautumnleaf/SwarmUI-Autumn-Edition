@@ -53,42 +53,35 @@
                 <div class="tab-content" id="rightsidebarcontent">
                     <div class="tab-pane show active genpage-bottom-tab" id="Image-Batch-Tab" role="tabpanel">
                         <div style="position: relative; width: 0; height: 0;">
-                            <div class="batch-gear-button" onclick="doPopover('batchgear')">&#9881;</div>
+                            <div class="batch-gear-button" onclick="doPopover('batchgear', event)">&#9881;</div>
                         </div>
-                        <div class="sui-popover sui_popover_model" id="popover_batchgear">
-                            <div class="batchgear-toggler" title="Clears the batch view.">
-                                <button class="interrupt-button translate" id="clear_batch_button" onclick="clearBatch()">Clear Batch</button>
-                            </div>
-                            <div class="batchgear-toggler" title="If enabled, automatically clears out the image batch when generating a new one. If disabled, leaves history to grow until you refresh the page.">
-                                <span class="form-check form-switch display-inline-block">
-                                    <input type="checkbox" class="form-check-input" id="auto_clear_batch_checkbox" onchange="toggleAutoClearBatch()"> <label class="form-check-label translate" for="auto_clear_batch_checkbox">Auto Clear Batch</label>
-                                </span>
-                            </div>
-                            <div class="batchgear-toggler" title="If enabled, automatically swaps to previews of new images the moment they're available, before the image itself is done generating.">
-                                <span class="form-check form-switch display-inline-block">
-                                    <input type="checkbox" class="form-check-input" id="auto_load_previews_checkbox" onchange="toggleAutoLoadPreviews()"> <label class="form-check-label translate" for="auto_load_previews_checkbox">Auto Swap To Previews</label>
-                                </span>
-                            </div>
-                            <div class="batchgear-toggler" title="If enabled, automatically swaps to new images the moment they're done generating.">
-                                <span class="form-check form-switch display-inline-block">
-                                    <input type="checkbox" class="form-check-input" id="auto_load_images_checkbox" onchange="toggleAutoLoadImages()" checked="true"> <label class="form-check-label translate" for="auto_load_images_checkbox">Auto Swap To Images</label>
-                                </span>
-                            </div>
-                            <div class="batchgear-toggler" title="If enabled, display loading spinners and failed generation crosses.">
-                                <span class="form-check form-switch display-inline-block">
-                                    <input type="checkbox" class="form-check-input" id="show_load_spinners_checkbox" onchange="toggleShowLoadSpinners()" checked="true"> <label class="form-check-label translate" for="show_load_spinners_checkbox">Show Load Spinners</label>
-                                </span>
-                            </div>
-                            <div class="batchgear-toggler" title="If enabled, images in generation batches will be in sections together (ie if you generate multiple batches at once, the separate batches won't mix).">
-                                <span class="form-check form-switch display-inline-block">
-                                    <input type="checkbox" class="form-check-input" id="separate_batches_checkbox" onchange="toggleSeparateBatches()"> <label class="form-check-label translate" for="separate_batches_checkbox">Separate Batches</label>
-                                </span>
-                            </div>
-                            <div class="batchgear-toggler" title="If enabled, video outputs in the batch view will play (silently). If disabled, they will be paused.">
-                                <span class="form-check form-switch display-inline-block">
-                                    <input type="checkbox" class="form-check-input" id="play_batch_videos_checkbox" onchange="togglePlayBatchVideos()" checked="true"> <label class="form-check-label translate" for="play_batch_videos_checkbox">Play Videos</label>
-                                </span>
-                            </div>
+                        <div class="sui-popover sui_popover_model t2i-batch-menu" id="popover_batchgear">
+                            <div class="t2i-batch-menu-title translate">Batch view</div>
+                            <label class="t2i-batch-option" title="If enabled, automatically clears out the image batch when generating a new one. If disabled, leaves history to grow until you refresh the page.">
+                                <span class="translate">Auto Clear Batch</span>
+                                <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="auto_clear_batch_checkbox" onchange="toggleAutoClearBatch()"><div class="auto-slider-toggle-content"></div></span>
+                            </label>
+                            <label class="t2i-batch-option" title="If enabled, automatically swaps to previews of new images the moment they're available, before the image itself is done generating.">
+                                <span class="translate">Auto Swap To Previews</span>
+                                <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="auto_load_previews_checkbox" onchange="toggleAutoLoadPreviews()"><div class="auto-slider-toggle-content"></div></span>
+                            </label>
+                            <label class="t2i-batch-option" title="If enabled, automatically swaps to new images the moment they're done generating.">
+                                <span class="translate">Auto Swap To Images</span>
+                                <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="auto_load_images_checkbox" onchange="toggleAutoLoadImages()" checked="true"><div class="auto-slider-toggle-content"></div></span>
+                            </label>
+                            <label class="t2i-batch-option" title="If enabled, display loading spinners and failed generation crosses.">
+                                <span class="translate">Show Load Spinners</span>
+                                <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="show_load_spinners_checkbox" onchange="toggleShowLoadSpinners()" checked="true"><div class="auto-slider-toggle-content"></div></span>
+                            </label>
+                            <label class="t2i-batch-option" title="If enabled, images in generation batches will be in sections together (ie if you generate multiple batches at once, the separate batches won't mix).">
+                                <span class="translate">Separate Batches</span>
+                                <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="separate_batches_checkbox" onchange="toggleSeparateBatches()"><div class="auto-slider-toggle-content"></div></span>
+                            </label>
+                            <label class="t2i-batch-option" title="If enabled, video outputs in the batch view will play (silently). If disabled, they will be paused.">
+                                <span class="translate">Play Videos</span>
+                                <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="play_batch_videos_checkbox" onchange="togglePlayBatchVideos()" checked="true"><div class="auto-slider-toggle-content"></div></span>
+                            </label>
+                            <button type="button" class="t2i-batch-clear translate" id="clear_batch_button" title="Clears the batch view." onclick="clearBatch()">Clear Batch</button>
                         </div>
                         <div id="current_image_batch" class="current_image_batch_core"></div>
                     </div>
