@@ -165,11 +165,38 @@ def split_into_parts(backend, prompt: str, count: int, seconds: float, seed: int
            f"Split the idea below into exactly {count} parts, in order, one per clip. Each part is one or two plain sentences saying what happens "
            "during that clip. Together they must tell the idea from start to end without repeating actions. Name the same subjects and setting "
            "the same way in every part, because each part is read on its own. Do not write timestamps, shot numbers, or camera jargon. "
-           'Keep every @speaks("...") exactly as written, in exactly one part.\n\nIdea:\n' + prompt)
+           'Keep every @speaks("...") exactly as written, in exactly one part.\n'
+           f"Answer with only {count} lines, in the form 'PART 1: ...' to 'PART {count}: ...', and nothing else.\n\nIdea:\n" + prompt)
     backend.require_available()
-    schema = {"title": "Parts", "type": "object", "properties": {"parts": {"type": "array", "items": {"type": "string"}}}, "required": ["parts"]}
-    answer = backend.json_call([{"role": "user", "content": ask}], schema, required=("parts",), seed=seed, temperature=0.4, max_tokens=8000)
-    return fit_parts([str(part).strip() for part in answer["parts"] if str(part).strip()], count, prompt)
+    # Plain lines rather than JSON: smaller models often repeat a JSON schema back instead of just answering.
+    try:
+        answer = backend.chat([{"role": "user", "content": ask}], thinking=False, temperature=0.4, seed=seed, max_tokens=8000).content
+    except Exception as ex:
+        print(f"[Swarm] OpenH3-IR could not split the prompt, so every clip gets the whole prompt: {ex}")
+        answer = ""
+    return fit_parts(parse_parts(answer, count), count, prompt)
+
+
+PART_LINE = re.compile(r"^[\s>*#-]*part\s*(\d+)\s*\**\s*[:.)\u2013\u2014-]+\s*\**\s*(.*)$", re.IGNORECASE)
+
+
+def parse_parts(answer: str, count: int):
+    """Reads 'PART n: ...' lines from the model's answer. Anything before the first one is ignored,
+    wrapped lines are joined, and if the model starts over, its last version of a part wins."""
+    parts = {}
+    current = None
+    for line in str(answer or "").splitlines():
+        match = PART_LINE.match(line)
+        if match:
+            number = int(match.group(1))
+            current = number if 1 <= number <= count else None
+            if current:
+                parts[current] = match.group(2).strip()
+        elif not line.strip():
+            current = None
+        elif current:
+            parts[current] = f"{parts[current]} {line.strip()}".strip()
+    return [parts[n] for n in sorted(parts) if parts[n]]
 
 
 def fit_parts(parts, count: int, prompt: str):
