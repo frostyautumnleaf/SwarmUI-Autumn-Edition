@@ -85,7 +85,7 @@ public class UserImageHistoryHelper
                     string tempPreviewPath = Path.Combine(Program.TempDir, $"swarm-audio-preview-{Guid.NewGuid():N}.jpg");
                     try
                     {
-                        output = await Utilities.QuickRunProcess(Utilities.FfmegLocation.Value, ["-y", "-i", file, "-filter_complex", "[0:a]showwavespic=s=256x256:colors=#7855e1:filter=peak,format=rgba[wave];color=c=#27272a:s=256x256[bg];[bg][wave]overlay=format=auto,drawbox=y=127:w=iw:h=2:color=#7855e1:t=fill", "-frames:v", "1", "-update", "1", "-q:v", "3", tempPreviewPath]);
+                        output = await Utilities.QuickRunProcess(Utilities.FfmegLocation.Value, ["-y", "-i", file, "-filter_complex", "[0:a]showwavespic=s=256x256:colors=#d96a2b:filter=peak,format=rgba[wave];color=c=#27272a:s=256x256[bg];[bg][wave]overlay=format=auto,drawbox=y=127:w=iw:h=2:color=#d96a2b:t=fill", "-frames:v", "1", "-update", "1", "-q:v", "3", tempPreviewPath]);
                         double durationMs = new Track(file).DurationMs;
                         long totalSeconds = double.IsFinite(durationMs) ? Math.Max(0, (long)(durationMs / 1000)) : 0;
                         string duration = totalSeconds >= 3600 ? $"{totalSeconds / 3600:00}:{totalSeconds / 60 % 60:00}:{totalSeconds % 60:00}" : $"{totalSeconds / 60:00}:{totalSeconds % 60:00}";

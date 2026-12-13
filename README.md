@@ -36,7 +36,7 @@ The screenshots above use **Modern Dark**, the default. **Modern Dark (Solid)** 
 | Panels | Let the glow show through | Opaque |
 | Activity colour | Controls and glows change with it | Controls and accent dots change with it |
 
-The activity colour is indigo when idle, amber while generating, green on success and red on an error. Switch themes under **User → User Settings → Theme**; the change applies right away.
+The activity colour is rust orange when idle, gold while generating, green on success and red on an error. Switch themes under **User → User Settings → Theme**; the change applies right away.
 
 ## Made with it
 

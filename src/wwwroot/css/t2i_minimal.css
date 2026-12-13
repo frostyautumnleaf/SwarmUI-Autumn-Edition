@@ -32,10 +32,10 @@ body.t2i-minimal {
     --t2i-font: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
     /* State colours. Overridden per activity state below. */
-    --t2i-orb-a: #6366f1;
-    --t2i-orb-b: #0ea5e9;
-    --t2i-orb-c: #a855f7;
-    --t2i-accent: #7c7ff6;
+    --t2i-orb-a: #c2541d;
+    --t2i-orb-b: #b7791f;
+    --t2i-orb-c: #9f2d20;
+    --t2i-accent: #d96a2b;
     --t2i-on-accent: #ffffff;
     --t2i-ring: color-mix(in srgb, var(--t2i-accent) 45%, transparent);
 
@@ -110,7 +110,7 @@ body.t2i-minimal {
 body.t2i-minimal[data-t2i-state="generating"] {
     --t2i-orb-a: #f59e0b;
     --t2i-orb-b: #f97316;
-    --t2i-orb-c: #ec4899;
+    --t2i-orb-c: #dc3f24;
     --t2i-accent: #f5a524;
     --t2i-on-accent: #1a1204;
 }
