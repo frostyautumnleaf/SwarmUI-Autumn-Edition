@@ -66,6 +66,27 @@ function currentGenString(num_waiting_gens, num_models_loading, num_live_gens, n
     return `${autoBlock(num_waiting_gens, 'current generation%')}${autoBlock(num_live_gens, 'running')}${autoBlock(num_backends_waiting, 'queued')}${autoBlock(num_models_loading, waitingOnModelLoadText.get())}`;
 }
 
+/** The HTML of the generation status shown in the top bar: a spinner, one entry per kind of job, and the estimated time left. */
+function topBarGenStatus(total, timeEstimate) {
+    function stat(num, text) {
+        if (num == 0) {
+            return '';
+        }
+        return `<span class="t2i-jobs-stat"><b>${num}</b> ${text.replaceAll('%', autoS(num))}</span>`;
+    }
+    let parts = '';
+    if (total == 0) {
+        parts = `<span class="t2i-jobs-stat">${escapeHtml(generatingPreviewsText.get())}</span>`;
+    }
+    else {
+        parts = stat(num_waiting_gens, 'generation%') + stat(num_live_gens, 'running') + stat(num_backends_waiting, 'queued') + stat(num_models_loading, waitingOnModelLoadText.get());
+        if (timeEstimate) {
+            parts += `<span class="t2i-jobs-stat t2i-jobs-eta">about ${timeEstimate} left</span>`;
+        }
+    }
+    return `<span class="t2i-jobs"><span class="t2i-jobs-spinner" aria-hidden="true"></span>${parts}</span>`;
+}
+
 function updateCurrentStatusDirect(data) {
     if (data) {
         num_waiting_gens = data.waiting_gens;
@@ -84,13 +105,12 @@ function updateCurrentStatusDirect(data) {
         oldInterruptButton.classList.toggle('interrupt-button-none', total == 0);
     }
     let elem = getRequiredElementById('num_jobs_span');
-    let timeEstimate = '';
+    let timeEstimate = null;
     if (total > 0 && mainGenHandler.totalGensThisRun > 0) {
         let avgGenTime = mainGenHandler.totalGenRunTime / mainGenHandler.totalGensThisRun;
-        let estTime = avgGenTime * total;
-        timeEstimate = ` (est. ${durationStringify(estTime)})`;
+        timeEstimate = durationStringify(avgGenTime * total);
     }
-    elem.innerHTML = total == 0 ? (isGeneratingPreviews ? generatingPreviewsText.get() : '') : `${currentGenString(num_waiting_gens, num_models_loading, num_live_gens, num_backends_waiting)} ${timeEstimate}...`;
+    elem.innerHTML = total == 0 && !isGeneratingPreviews ? '' : topBarGenStatus(total, timeEstimate);
     let max = Math.max(num_waiting_gens, num_models_loading, num_live_gens, num_backends_waiting);
     setPageTitle(total == 0 ? curAutoTitle : `(${max} ${generatingText.get()}) ${curAutoTitle}`);
 }

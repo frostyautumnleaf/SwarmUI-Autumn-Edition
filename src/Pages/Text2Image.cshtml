@@ -56,9 +56,6 @@
     <span class="t2i-orb t2i-orb-3"></span>
 </div>
 <ul class="nav nav-tabs" role="tablist" id="toptablist">
-    <li class="nav-item" role="presentation" data-requiredpermission="comfy_dynamic_custom_workflows,simple_tab">
-        <a class="nav-link translate" data-bs-toggle="tab" href="#Simple" id="simpletabbutton" aria-selected="false" tabindex="-1" role="tab">Simple</a>
-    </li>
     <li class="nav-item" role="presentation">
         <a class="nav-link active translate" data-bs-toggle="tab" href="#Text2Image" id="text2imagetabbutton" aria-selected="true" role="tab">Generate</a>
     </li>
@@ -72,8 +69,11 @@
     <li class="nav-item" role="presentation" data-requiredpermission="view_server_tab">
         <a class="nav-link translate" data-bs-toggle="tab" href="#server_tab" id="servertabbutton" aria-selected="false" tabindex="-1" role="tab">Server</a>
     </li>
-    <li class="nav-item ms-auto" role="presentation">
-        <a class="nav-link translate" style="opacity:0" data-bs-toggle="tab" aria-selected="false" tabindex="-1" role="tab" disabled>Quick Tools Space</a>
+    <li class="nav-item t2i-topbar-jobs" role="presentation">
+        <span class="num_jobs_span" id="num_jobs_span"></span>
+    </li>
+    <li class="nav-item t2i-topbar-model-item" role="presentation">
+        <label class="t2i-topbar-model"><b class="translate">Model</b><select class="auto-dropdown current_model_view" onchange="autoSelectWidth(this)" id="current_model"></select></label>
     </li>
 </ul>
 <div class="tab-content tab-hundred">

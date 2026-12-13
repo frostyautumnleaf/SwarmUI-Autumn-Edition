@@ -649,45 +649,186 @@ body.t2i-minimal .param_view_block {
     color: var(--t2i-text-2);
 }
 body.t2i-minimal .t2i-area-quicktools {
-    background-color: var(--t2i-card-solid);
-    border: 1px solid var(--t2i-line-strong);
-    border-radius: 999px !important;
-    color: var(--t2i-text-2);
-    box-shadow: none !important;
-    padding: 3px 12px !important;
-    font-weight: 500;
-    font-size: 12px;
-    margin-top: 0;
-    /* layout.js places this at (page root top - 18px), straddling the header and the sidebar, and the header sat on top of
-       its upper half. Raise it above the header and lift it so it is centred inside the 52px header bar. */
-    z-index: 5;
-    box-sizing: border-box;
-    height: 28px;
     display: inline-flex;
     align-items: center;
-    transform: translateY(-22px);
-}
-body.t2i-minimal .small-window .t2i-area-quicktools {
-    transform: none;
+    box-sizing: border-box;
+    height: 28px;
+    padding: 0 12px;
+    background-color: var(--t2i-card-solid);
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 999px;
+    color: var(--t2i-text-2);
+    box-shadow: none;
+    font-weight: 500;
+    font-size: 12px;
+    white-space: nowrap;
 }
 body.t2i-minimal .t2i-area-quicktools:hover {
     color: var(--t2i-text);
     background-color: var(--t2i-field-hover);
 }
 
-/* ---------- Prompt card (floating command bar) ---------- */
+/* ---------- Header: generation status and model ---------- */
+
+body.t2i-minimal > .nav-tabs {
+    flex-wrap: nowrap;
+}
+body.t2i-minimal > .nav-tabs::before {
+    flex: 0 0 auto;
+}
+/* Takes whatever room is left between the page tabs and the model, and centres the status in it. */
+body.t2i-minimal .t2i-topbar-jobs {
+    display: flex;
+    justify-content: safe center;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow: hidden;
+    padding: 0 12px;
+    container-type: inline-size;
+}
+/* When the room is tight, the status drops the time estimate, then tightens its spacing. */
+@container (max-width: 400px) {
+    body.t2i-minimal .t2i-jobs-eta {
+        display: none;
+    }
+}
+@container (max-width: 300px) {
+    body.t2i-minimal .t2i-jobs {
+        padding: 0 10px;
+        font-size: 11px;
+    }
+    body.t2i-minimal .t2i-jobs-stat + .t2i-jobs-stat::before {
+        margin: 0 6px;
+    }
+}
+body.t2i-minimal .t2i-topbar-model-item {
+    flex: 0 0 auto;
+}
+body.t2i-minimal .t2i-topbar-model {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+body.t2i-minimal .t2i-topbar-model b {
+    color: var(--t2i-text-3);
+    font-weight: 500;
+    font-size: 12px;
+}
+body.t2i-minimal .t2i-topbar-model .current_model_view {
+    height: 30px;
+    max-width: clamp(130px, 22vw, 340px);
+    text-overflow: ellipsis;
+}
+body.t2i-minimal .t2i-jobs {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    padding: 0 14px;
+    background-color: color-mix(in srgb, var(--t2i-accent) 12%, var(--t2i-card-solid));
+    border: 1px solid color-mix(in srgb, var(--t2i-accent) 35%, transparent);
+    border-radius: 999px;
+    color: var(--t2i-text-2);
+    font-size: 12px;
+    white-space: nowrap;
+}
+body.t2i-minimal .t2i-jobs-spinner {
+    width: 11px;
+    height: 11px;
+    margin-right: 10px;
+    border: 2px solid color-mix(in srgb, var(--t2i-accent) 30%, transparent);
+    border-top-color: var(--t2i-accent);
+    border-radius: 50%;
+    animation: t2i-jobs-spin 0.8s linear infinite;
+}
+@keyframes t2i-jobs-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+body.t2i-minimal .t2i-jobs-stat b {
+    color: var(--t2i-text);
+    font-weight: 650;
+}
+body.t2i-minimal .t2i-jobs-stat + .t2i-jobs-stat::before {
+    content: '';
+    display: inline-block;
+    width: 1px;
+    height: 12px;
+    margin: 0 10px;
+    vertical-align: -2px;
+    background-color: var(--t2i-line-strong);
+}
+body.t2i-minimal .t2i-jobs-eta {
+    color: var(--t2i-text-3);
+}
+/* Narrower windows give up the labels first, then the padding around the page tabs. */
+@media (max-width: 1400px) {
+    body.t2i-minimal .t2i-topbar-model b {
+        display: none;
+    }
+}
+@media (max-width: 1200px) {
+    body.t2i-minimal > .nav-tabs {
+        padding: 0 12px;
+    }
+    body.t2i-minimal > .nav-tabs::before {
+        content: '';
+        width: 22px;
+        height: 22px;
+        padding-left: 0;
+        margin-right: 8px;
+    }
+    body.t2i-minimal > .nav-tabs .nav-link {
+        padding: 7px 8px;
+    }
+}
+/* Not enough room for one row: the page tabs stay on top, with the status and model below them. */
+@media (max-width: 900px) {
+    body.t2i-minimal > .nav-tabs {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 52px;
+        row-gap: 4px;
+        padding-bottom: 6px;
+    }
+    body.t2i-minimal .t2i-topbar-jobs {
+        justify-content: flex-start;
+        padding: 0 8px 0 0;
+    }
+    body.t2i-minimal .t2i-topbar-model-item {
+        margin-left: auto;
+    }
+    /* The tab row scrolls sideways here, so Quick Tools stays pinned over it. */
+    body.t2i-minimal .swarm-gen-tab-subnav .t2i-subnav-tools {
+        padding-left: 8px;
+        background-color: var(--t2i-card-solid);
+    }
+}
+/* Phones: the status gets a row of its own, under the tabs and the model. */
+@media (max-width: 600px) {
+    body.t2i-minimal .t2i-topbar-jobs {
+        order: 1;
+        flex-basis: 100%;
+        justify-content: safe center;
+        padding: 0;
+    }
+}
+
+/* ---------- Prompt bar (spans from one sidebar to the other) ---------- */
 
 body.t2i-minimal .alt_prompt_region {
     background-color: var(--t2i-card-solid) !important;
     background-image: none !important;
-    border: 1px solid var(--t2i-line-strong);
-    border-radius: 16px;
+    border: none;
+    border-top: 1px solid var(--t2i-line-strong);
+    border-radius: 0;
     box-shadow: none;
     padding: 10px 12px 12px 12px;
     transition: border-color 0.2s;
 }
 body.t2i-minimal .alt_prompt_region:focus-within {
-    border-color: var(--t2i-ring);
+    border-top-color: var(--t2i-ring);
 }
 body.t2i-minimal .alt_prompt_textbox {
     background-color: transparent !important;
@@ -1069,31 +1210,21 @@ body.t2i-minimal .image-preview-progress-current {
 
 /* ---------- Bottom: status strip and browser tabs ---------- */
 
-body.t2i-minimal .bottom-info-bar-container {
-    display: flex;
-    align-items: center;
-    gap: 8px 18px;
-    padding: 0 16px;
-    height: 42px;
-    border-bottom: 1px solid var(--t2i-line);
-    color: var(--t2i-text-2);
-    font-size: 12.5px;
-}
+/* Current presets, LoRAs and notices sit near the right end of the bottom tab row. */
 body.t2i-minimal .bottom-info-bar-component {
-    border-left: none;
-    padding: 0;
-    margin: 0;
     white-space: nowrap;
+    padding: 0;
+    color: var(--t2i-text-2);
+    font-size: 12px;
 }
 body.t2i-minimal .bottom-info-bar-component b {
     color: var(--t2i-text-3);
     font-weight: 500;
     margin-right: 4px;
 }
-body.t2i-minimal .num_jobs_span {
-    color: var(--t2i-accent);
-    font-weight: 500;
-    transition: color 0.6s;
+body.t2i-minimal .swarm-gen-tab-subnav .t2i-subnav-extras,
+body.t2i-minimal .swarm-gen-tab-subnav .t2i-subnav-tools {
+    align-items: center;
 }
 body.t2i-minimal .current_model_view {
     padding: 2px 8px;
@@ -1109,8 +1240,11 @@ body.t2i-minimal .browser-fullcontent-container {
     background-color: transparent;
     background-image: none;
 }
-/* Give the bottom tab row the same breathing room above and below as the model strip has. */
+/* Give the bottom tab row some breathing room below. */
 body.t2i-minimal .t2i-bottom-bar .swarm-gen-tab-subnav {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
     height: 46px;
     margin-bottom: 6px;
 }

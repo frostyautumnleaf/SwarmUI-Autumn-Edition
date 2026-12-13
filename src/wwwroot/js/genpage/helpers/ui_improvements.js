@@ -666,14 +666,19 @@ function showPopover(id, targetX = mouseX, targetY = mouseY) {
 }
 
 /** Toggles the given popover, showing it or hiding it as relevant. */
-function doPopover(id, e) {
+function doPopover(id, e, openLeft = false) {
     let pop = getRequiredElementById(`popover_${id}`);
     if (pop.dataset.visible == "true") {
         hidePopover(id);
     }
     else if (e && e.target) {
         let rect = e.target.getBoundingClientRect();
-        showPopover(id, rect.left, rect.bottom + 15);
+        if (openLeft) {
+            showPopover(id, Math.max(0, rect.left - pop.offsetWidth - 6), rect.top);
+        }
+        else {
+            showPopover(id, rect.left, rect.bottom + 15);
+        }
     }
     else {
         showPopover(id);

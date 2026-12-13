@@ -9,7 +9,7 @@ class SimpleTab {
         this.inputsArea = getRequiredElementById('simple_inputs_area');
         this.inputsAreaAdvanced = getRequiredElementById('simple_inputs_area_advanced');
         this.inputsAreaHidden = getRequiredElementById('simple_inputs_area_hidden');
-        this.tabButton = getRequiredElementById('simpletabbutton');
+        this.tabButton = document.getElementById('simpletabbutton');
         this.wrapperDiv = getRequiredElementById('simpletabbrowserwrapper');
         this.imageContainer = getRequiredElementById('simple_image_container');
         this.imageElem = getRequiredElementById('simple_image_container_img');
@@ -26,7 +26,9 @@ class SimpleTab {
         this.browser.folderSelectedEvent = this.onFolderSelected.bind(this);
         this.browser.builtEvent = this.onBrowserBuilt.bind(this);
         this.browser.sizeChangedEvent = this.onBrowserSizeChanged.bind(this);
-        this.tabButton.addEventListener('click', this.onTabClicked.bind(this));
+        if (this.tabButton) {
+            this.tabButton.addEventListener('click', this.onTabClicked.bind(this));
+        }
         this.genHandler = new SimpleTabGenerateHandler();
         this.genHandler.validateModel = false;
         this.genHandler.imageContainerDivId = 'simple_image_container';

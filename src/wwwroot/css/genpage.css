@@ -683,13 +683,13 @@ body.small-window > .tab-content.tab-hundred {
     display: inline-block;
 }
 .t2i-area-quicktools {
-    right: 2rem;
-    top: 1.5rem;
-    vertical-align: top;
+    position: static;
+    opacity: 1;
     background-color: var(--background-soft);
     border: 1px solid var(--light-border);
     border-radius: 0.5rem;
-    padding: 0.2rem;
+    padding: 0.2rem 0.6rem;
+    cursor: pointer;
 }
 .param_view_block {
     border-radius: 0.3rem;
@@ -713,17 +713,33 @@ body.small-window > .tab-content.tab-hundred {
     border-radius: 0.3rem;
     color: var(--text);
 }
-.bottom-info-bar-container {
+.t2i-subnav-extras {
+    order: 98;
     display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-start;
-    border-bottom: 1px solid var(--light-border);
+    align-items: center;
+    justify-content: flex-end;
+    gap: 14px;
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-x: auto;
+    overflow-y: hidden;
+    white-space: nowrap;
+}
+.t2i-bottom-shut .version-display {
+    display: none;
+}
+.t2i-subnav-tools {
+    order: 99;
+    display: flex;
+    align-items: center;
+    position: sticky;
+    right: 0;
+    flex: 0 0 auto;
+    white-space: nowrap;
 }
 .bottom-info-bar-component {
     padding-left: 0.2rem;
     padding-right: 0.2rem;
-    border-left: 1px solid var(--light-border);
 }
 .num_jobs_span {
     vertical-align: middle;
@@ -2768,11 +2784,6 @@ body.small-window > .tab-content.tab-hundred {
     overflow: visible;
     white-space: normal;
 }
-.small-window .t2i-area-quicktools {
-    position: fixed !important;
-    right: 0.5rem !important;
-    z-index: 30;
-}
 .small-window #t2i-top-split-bar,
 .small-window #t2i-top-2nd-split-bar,
 .small-window #t2i-mid-split-bar {
@@ -2870,7 +2881,6 @@ body.small-window > .tab-content.tab-hundred {
 .small-window.modal-open #t2i_bottom_bar {
     z-index: 2000;
 }
-.small-window.modal-open #bottom_info_bar,
 .small-window.modal-open #bottombartabcollection {
     visibility: hidden;
     pointer-events: none;
@@ -2908,10 +2918,6 @@ body.small-window > .tab-content.tab-hundred {
     overflow-y: auto;
     padding-bottom: 0.5rem;
     box-sizing: border-box;
-}
-.small-window #bottom_info_bar {
-    flex: 0 0 auto;
-    max-width: 100%;
 }
 .small-window #t2i_bottom_bar .tab-content {
     flex: 1 1 auto;

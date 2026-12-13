@@ -122,7 +122,6 @@ class GenTabLayout {
         this.bottomSplitBar = getRequiredElementById('t2i-mid-split-bar');
         this.bottomSplitBarButton = getRequiredElementById('t2i-mid-split-quickbutton');
         this.topSection = getRequiredElementById('t2i_top_bar');
-        this.bottomInfoBar = getRequiredElementById('bottom_info_bar');
         this.bottomBar = getRequiredElementById('t2i_bottom_bar');
         this.bottomBarContent = getRequiredElementById('t2i_bottom_bar_content');
         this.inputSidebar = getRequiredElementById('input_sidebar');
@@ -141,7 +140,6 @@ class GenTabLayout {
         this.layoutConfigArea = getRequiredElementById('layoutconfigarea');
         this.toolContainer = getRequiredElementById('tool_container');
         this.t2iRootDiv = getRequiredElementById('Text2Image');
-        this.quickToolsButton = getRequiredElementById('quicktools-button');
         this.managedTabs = [...this.tabCollections].flatMap(e => [...e.querySelectorAll('.nav-link')]).map(e => new MovableGenTab(e, this));
         this.managedTabContainers = [];
         this.leftBarDrag = false;
@@ -285,8 +283,6 @@ class GenTabLayout {
         this.mobileTopbarCollapsePx = Math.max(0, Math.min(max, px));
         document.documentElement.style.setProperty('--mobile-topbar-collapse', `${this.mobileTopbarCollapsePx}px`);
         let rootTop = this.t2iRootDiv.getBoundingClientRect().top;
-        this.quickToolsButton.style.top = `${Math.max(2, rootTop - 12)}px`;
-        this.quickToolsButton.style.right = '0.5rem';
         let viewH = this.getViewportHeight();
         let bottomPeek = document.body.classList.contains('mobile-keyboard-open') ? 0 : this.getMobileBottomPeekPx();
         let topHeight = Math.max(120, viewH - rootTop - bottomPeek);
@@ -445,15 +441,14 @@ class GenTabLayout {
         }
     }
 
-    /** Pixel height of the bottom info+tabs peek when the bottom panel is shut. */
+    /** Pixel height of the bottom tabs peek when the bottom panel is shut. */
     getMobileBottomPeekPx() {
-        let infoH = this.bottomInfoBar ? this.bottomInfoBar.offsetHeight : 0;
         let tabs = getRequiredElementById('bottombartabcollection');
         let tabsH = tabs.getBoundingClientRect().height;
         if (!tabsH || tabsH < 24) {
             tabsH = 2.75 * parseFloat(getComputedStyle(document.documentElement).fontSize);
         }
-        return Math.ceil(infoH + tabsH + 4);
+        return Math.ceil(tabsH + 4);
     }
 
     /** True if a touch target is inside a scrollable mobile content area (not an edge gesture). */
@@ -689,10 +684,6 @@ class GenTabLayout {
         let bottomShut = this.bottomShut;
         let leftShut = this.leftShut;
         let viewH = this.getViewportHeight();
-        if (!this.isSmallWindow) {
-            this.quickToolsButton.style.top = `${rootTop - 18}px`;
-            this.quickToolsButton.style.right = '';
-        }
         setCookie('barspot_pageBarTop', this.leftSectionBarPos, 365);
         setCookie('barspot_pageBarTop2', this.rightSectionBarPos, 365);
         setCookie('barspot_pageBarMidPx', this.bottomSectionBarPos, 365);
@@ -801,10 +792,11 @@ class GenTabLayout {
             this.currentImageBatchCore.classList.remove('current_image_batch_core_small');
         }
         let altHeight = this.altRegion.style.display == 'none' ? '0px' : `${this.altRegion.offsetHeight}px`;
+        // With the bottom panel shut, the tab row sits at the very bottom, where the version label would cover Quick Tools.
+        document.body.classList.toggle('t2i-bottom-shut', bottomShut);
         if (this.bottomSectionBarPos != -1 || bottomShut) {
-            let bottomBarHeight = this.bottomInfoBar.offsetHeight;
-            let addedHeight = '2.8rem';
-            let fixed = bottomShut ? `(${rootTop}px + ${addedHeight} + ${bottomBarHeight}px)` : `${this.bottomSectionBarPos}px`;
+            let addedHeight = '3.7rem';
+            let fixed = bottomShut ? `(${rootTop}px + ${addedHeight})` : `${this.bottomSectionBarPos}px`;
             this.leftSplitBar.style.height = `calc(100vh - ${fixed})`;
             this.rightSplitBar.style.height = `calc(100vh - ${fixed} - 5px)`;
             this.inputSidebar.style.height = `calc(100vh - ${fixed})`;
@@ -1060,7 +1052,7 @@ class GenTabLayout {
                         this.mobileDragPanel = gesture.panel;
                         this.mobileDragOpening = gesture.opening;
                     }
-                    let onTopChrome = !!(e.target.closest && e.target.closest('#toptablist, .t2i-area-quicktools'));
+                    let onTopChrome = !!(e.target.closest && e.target.closest('#toptablist'));
                     this.mobileTopbarCanDrag = onTopChrome || (!this.isMobileScrollableTouchTarget(e.target) && this.areAllMobilePanelsShut());
                 }
             }
