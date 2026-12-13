@@ -641,12 +641,28 @@ class GenPageBrowserClass {
      * Returns the visible element block for a given file name.
      */
     getVisibleEntry(name) {
-        for (let child of this.contentDiv.children) {
+        for (let child of this.contentDiv?.children ?? []) {
             if (child.dataset.name == name) {
                 return child;
             }
         }
         return null;
+    }
+
+    /**
+     * Removes a deleted file from this browser: its entry in any display format, and the stored listing, so redrawing doesn't bring it back.
+     */
+    removeFile(name) {
+        for (let files of [this.lastFiles, this.lastListCache?.files]) {
+            let index = files ? files.findIndex(f => f.name == name) : -1;
+            if (index != -1) {
+                files.splice(index, 1);
+            }
+        }
+        this.getVisibleEntry(name)?.remove();
+        if (this.headerCount && this.lastFiles) {
+            this.headerCount.innerText = this.lastFiles.length;
+        }
     }
 
     /**

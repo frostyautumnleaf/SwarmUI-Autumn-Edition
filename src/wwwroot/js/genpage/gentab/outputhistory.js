@@ -184,20 +184,12 @@ function buttonsForImage(fullsrc, src, metadata, isCurrentImage = false) {
                     if (e) {
                         e.remove();
                     }
-                    let historySection = getRequiredElementById('imagehistorybrowser-content');
-                    let div = historySection.querySelector(`.image-block[data-name="${fullsrc}"]`);
-                    if (div) {
-                        div.remove();
-                    }
-                    div = historySection.querySelector(`.image-block[data-name="${src}"]`);
-                    if (div) {
-                        div.remove();
-                    }
+                    imageHistoryBrowser.removeFile(fullsrc);
                     let currentImage = currentImageHelper.getCurrentImage();
                     if (currentImage && currentImage.dataset.src == src) {
                         setCurrentImage(null);
                     }
-                    div = getRequiredElementById('current_image_batch').querySelector(`.image-block[data-src="${src}"]`);
+                    let div = getRequiredElementById('current_image_batch').querySelector(`.image-block[data-src="${src}"]`);
                     if (div) {
                         removeImageBlockFromBatch(div);
                     }
