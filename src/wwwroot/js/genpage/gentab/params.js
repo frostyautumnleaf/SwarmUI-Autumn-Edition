@@ -1804,3 +1804,5 @@ function addInstallButton(groupId, featureId, installId, buttonText) {
         }
     });
 }
+
+addInstallButton('openh3ir', 'openh3ir_llm', 'openh3ir_llm', 'Set up local CPU LLM');

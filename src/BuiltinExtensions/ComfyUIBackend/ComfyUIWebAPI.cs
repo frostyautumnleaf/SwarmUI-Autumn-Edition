@@ -220,6 +220,13 @@ public static class ComfyUIWebAPI
             bool doFullRestart = false;
             foreach (InstallableFeatures.ComfyInstallableFeature featureData in installMe)
             {
+                // Not a node repo: a server program and model that SwarmUI runs itself, so no backend restart is needed.
+                if (featureData.ID == "openh3ir_llm")
+                {
+                    await OpenH3IRLocalLLM.Install();
+                    ComfyUIBackendExtension.FeaturesSupported.Add("openh3ir_llm");
+                    continue;
+                }
                 ComfyUISelfStartBackend[] backendsStopped = await backend.EnsureNodeRepo(featureData.URL, featureData.SkipPipCache, false);
                 if (backendsStopped is null)
                 {

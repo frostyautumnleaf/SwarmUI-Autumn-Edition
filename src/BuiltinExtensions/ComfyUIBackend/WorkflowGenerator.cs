@@ -2528,7 +2528,14 @@ public partial class WorkflowGenerator
         {
             return prompt;
         }
-        string url = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMUrl, "http://127.0.0.1:11434/v1");
+        string url = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMUrl, "");
+        string model = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMModel, "");
+        if (string.IsNullOrWhiteSpace(url))
+        {
+            // The built-in server holds exactly one model, so no model name is needed.
+            url = OpenH3IRLocalLLM.EnsureRunning().GetAwaiter().GetResult();
+            model = "";
+        }
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri parsed) || !parsed.IsLoopback)
         {
             throw new SwarmUserErrorException($"OpenH3 IR LLM URL '{url}' is not local. Use an address on this machine, like http://127.0.0.1:11434/v1");
@@ -2586,7 +2593,7 @@ public partial class WorkflowGenerator
                 ["shots"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRShots, 0),
                 ["seed"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRSeed, 7),
                 ["llm_url"] = url,
-                ["llm_model"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMModel, ""),
+                ["llm_model"] = model,
                 ["direction"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRDirection, ""),
                 ["assets"] = assets.ToString(Newtonsoft.Json.Formatting.None)
             });

@@ -130,6 +130,11 @@ public class ComfyUIBackendExtension : Extension
             FeaturesSupported.UnionWith(["teacache"]);
             FeaturesDiscardIfNotFound.UnionWith(["teacache"]);
         }
+        if (OpenH3IRLocalLLM.IsInstalled)
+        {
+            FeaturesSupported.UnionWith(["openh3ir_llm"]);
+        }
+        Program.PreShutdownEvent += OpenH3IRLocalLLM.Stop;
         if (Directory.Exists($"{FilePath}DLNodes/ComfyUI-OpenH3-IR"))
         {
             FeaturesSupported.UnionWith(["openh3ir"]);
@@ -975,10 +980,10 @@ public class ComfyUIBackendExtension : Extension
             ));
         // ================================================ OpenH3-IR ================================================
         GroupOpenH3IR = new T2IParamGroup("OpenH3 IR", Toggles: true, Open: false, OrderPriority: 39, Parent: T2IParamTypes.GroupAdvancedVideo,
-            Description: "Rewrites your prompt and attached references into the structured brief MiniMax H3 is built to read, using <a target=\"_blank\" href=\"https://github.com/ruashots/open-h3-ir\">OpenH3-IR</a>.\nNeeds a language model running on this machine (eg Ollama, LM Studio, llama.cpp), with vision support if you attach pictures or videos. Only local addresses are allowed.\nWrite @speaks(\"a line\") to lock exact dialogue.");
+            Description: "Rewrites your prompt and attached references into the structured brief MiniMax H3 is built to read, using <a target=\"_blank\" href=\"https://github.com/ruashots/open-h3-ir\">OpenH3-IR</a>.\nNeeds a language model running on this machine (click 'Set up local CPU LLM' below, or use eg Ollama or LM Studio), with vision support if you attach pictures or videos. Only local addresses are allowed.\nWrite @speaks(\"a line\") to lock exact dialogue.");
         string irFlags = "openh3ir,minimax_h3";
-        OpenH3IRLLMUrl = T2IParamTypes.Register<string>(new("OpenH3 IR LLM URL", "OpenAI-compatible address of a language model on this machine, ending in /v1.\nOnly 127.0.0.1 / localhost are accepted.\nOllama uses http://127.0.0.1:11434/v1, LM Studio http://127.0.0.1:1234/v1.",
-            "http://127.0.0.1:11434/v1", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 1, DoNotPreview: true
+        OpenH3IRLLMUrl = T2IParamTypes.Register<string>(new("OpenH3 IR LLM URL", "OpenAI-compatible address of a language model on this machine, ending in /v1.\nLeave empty to use the built-in CPU server (see the 'Set up local CPU LLM' button).\nOnly 127.0.0.1 / localhost are accepted.\nOllama uses http://127.0.0.1:11434/v1, LM Studio http://127.0.0.1:1234/v1.",
+            "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 1, DoNotPreview: true
             ));
         OpenH3IRLLMModel = T2IParamTypes.Register<string>(new("OpenH3 IR LLM Model", "Name of the model to use on that server.\nLeave empty if the server only has one model.",
             "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2, DoNotPreview: true

@@ -1,0 +1,236 @@
+using System.Diagnostics;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using Newtonsoft.Json.Linq;
+using SwarmUI.Core;
+using SwarmUI.Utils;
+
+namespace SwarmUI.Builtin_ComfyUIBackend;
+
+/// <summary>Installs and runs a CPU-only llama.cpp server on this machine, as the local language model for OpenH3-IR.
+/// The program comes from the newest llama.cpp release build, the model is a fixed version, and every file is checked against its SHA-256.</summary>
+public static class OpenH3IRLocalLLM
+{
+    /// <summary>Releases listing of llama.cpp.</summary>
+    public const string ReleasesURL = "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=15";
+
+    /// <summary>Pinned location of the official Qwen3-VL 4B GGUF files (Apache-2.0, can read images).</summary>
+    public const string ModelBaseURL = "https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct-GGUF/resolve/1cd86afb9a95c410a6038ab3b40d8b578c892266/";
+
+    /// <summary>The model weights and vision projector files, with their SHA-256 hashes.</summary>
+    public static (string File, string Hash)[] ModelFiles =
+    [
+        ("Qwen3VL-4B-Instruct-Q4_K_M.gguf", "66358cb18bb6b3b1b6675aa412c7a88ef01d228f481184d13668e5201c730a0a"),
+        ("mmproj-Qwen3VL-4B-Instruct-Q8_0.gguf", "30ba2c7dd3127a4561b6cba9d13d0f711c91bdb38742e2f56d73c8cb596bd06d")
+    ];
+
+    /// <summary>Folder that holds the program and model.</summary>
+    public static string Folder => Path.GetFullPath("dlbackend/openh3ir_llm");
+
+    /// <summary>File written only after a complete install, naming the server program's folder.</summary>
+    public static string MarkerFile => $"{Folder}/installed.json";
+
+    /// <summary>True if a complete install is present.</summary>
+    public static bool IsInstalled => File.Exists(MarkerFile);
+
+    /// <summary>Lock for installing and starting.</summary>
+    public static SemaphoreSlim Lock = new(1, 1);
+
+    /// <summary>The running server process, if any.</summary>
+    public static Process Server;
+
+    /// <summary>The port the running server listens on.</summary>
+    public static int Port;
+
+    /// <summary>Name of the llama.cpp release archive for this machine.</summary>
+    public static string AssetName(string tag)
+    {
+        string arch = RuntimeInformation.OSArchitecture == Architecture.Arm64 ? "arm64" : "x64";
+        if (OperatingSystem.IsWindows())
+        {
+            return $"llama-{tag}-bin-win-cpu-{arch}.zip";
+        }
+        if (OperatingSystem.IsMacOS())
+        {
+            return $"llama-{tag}-bin-macos-{arch}.tar.gz";
+        }
+        return $"llama-{tag}-bin-ubuntu-{arch}.tar.gz";
+    }
+
+    /// <summary>Downloads and verifies the server program and model. Does nothing if already installed.</summary>
+    public static async Task Install()
+    {
+        await Lock.WaitAsync(Program.GlobalProgramCancel);
+        try
+        {
+            if (IsInstalled)
+            {
+                return;
+            }
+            Directory.CreateDirectory($"{Folder}/models");
+            Logs.Info("[OpenH3-IR LLM] Looking for the newest llama.cpp build...");
+            using HttpRequestMessage request = new(HttpMethod.Get, ReleasesURL);
+            request.Headers.TryAddWithoutValidation("User-Agent", "SwarmUI");
+            request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
+            using HttpResponseMessage response = await Utilities.UtilWebClient.SendAsync(request, Program.GlobalProgramCancel);
+            response.EnsureSuccessStatusCode();
+            JArray releases = JArray.Parse(await response.Content.ReadAsStringAsync(Program.GlobalProgramCancel));
+            JToken asset = null;
+            string tag = null;
+            foreach (JToken release in releases)
+            {
+                tag = $"{release["tag_name"]}";
+                if (tag.Length < 2 || tag[0] != 'b' || !tag[1..].All(char.IsAsciiDigit) || (bool)release["draft"])
+                {
+                    continue;
+                }
+                asset = release["assets"].FirstOrDefault(a => $"{a["name"]}" == AssetName(tag) && $"{a["digest"]}".StartsWith("sha256:"));
+                if (asset is not null)
+                {
+                    break;
+                }
+            }
+            if (asset is null)
+            {
+                throw new SwarmReadableErrorException("No recent llama.cpp release has a CPU build for this computer.");
+            }
+            string archive = $"{Folder}/{AssetName(tag)}";
+            Logs.Info($"[OpenH3-IR LLM] Downloading llama.cpp {tag}...");
+            await Download($"{asset["browser_download_url"]}", archive, $"{asset["digest"]}"["sha256:".Length..]);
+            string programFolder = $"{Folder}/llama-{tag}";
+            if (Directory.Exists(programFolder))
+            {
+                Directory.Delete(programFolder, true);
+            }
+            Directory.CreateDirectory(programFolder);
+            // 'tar' reads both the tar.gz builds and, on Windows, the zip build.
+            using (Process unpack = Process.Start(new ProcessStartInfo("tar", ["-xf", archive, "-C", programFolder]) { UseShellExecute = false }))
+            {
+                await unpack.WaitForExitAsync(Program.GlobalProgramCancel);
+                if (unpack.ExitCode != 0)
+                {
+                    throw new SwarmReadableErrorException($"Unpacking llama.cpp failed with exit code {unpack.ExitCode}.");
+                }
+            }
+            File.Delete(archive);
+            string serverName = OperatingSystem.IsWindows() ? "llama-server.exe" : "llama-server";
+            string server = Directory.EnumerateFiles(programFolder, serverName, SearchOption.AllDirectories).FirstOrDefault()
+                ?? throw new SwarmReadableErrorException("The llama.cpp download holds no llama-server.");
+            foreach ((string file, string hash) in ModelFiles)
+            {
+                string target = $"{Folder}/models/{file}";
+                // Files only get their final name once verified, so an existing one is complete.
+                if (File.Exists(target))
+                {
+                    continue;
+                }
+                Logs.Info($"[OpenH3-IR LLM] Downloading model file {file}...");
+                await Download($"{ModelBaseURL}{file}", target, hash);
+            }
+            File.WriteAllText(MarkerFile, new JObject() { ["tag"] = tag, ["server"] = server }.ToString());
+            Logs.Info("[OpenH3-IR LLM] Installed.");
+        }
+        finally
+        {
+            Lock.Release();
+        }
+    }
+
+    /// <summary>Downloads to a temporary name, verifies the hash, and only then moves into place.</summary>
+    public static async Task Download(string url, string target, string hash)
+    {
+        string part = $"{target}.part";
+        long lastLogged = 0;
+        await Utilities.DownloadFile(url, part, (done, total, perSecond) =>
+        {
+            if (total > 0 && done - lastLogged > total / 10)
+            {
+                lastLogged = done;
+                Logs.Info($"[OpenH3-IR LLM] {done * 100 / total}% of {Path.GetFileName(target)}");
+            }
+        }, verifyHash: hash);
+        File.Move(part, target, true);
+    }
+
+    /// <summary>Starts the server if needed, waits until it has loaded, and returns its OpenAI-compatible address.</summary>
+    public static async Task<string> EnsureRunning()
+    {
+        await Lock.WaitAsync(Program.GlobalProgramCancel);
+        try
+        {
+            if (Server is not null && !Server.HasExited)
+            {
+                return $"http://127.0.0.1:{Port}/v1";
+            }
+            if (!IsInstalled)
+            {
+                throw new SwarmUserErrorException("The local OpenH3 IR language model is not installed. Click 'Set up local CPU LLM' in the OpenH3 IR group, or fill in 'OpenH3 IR LLM URL'.");
+            }
+            string server = $"{JObject.Parse(File.ReadAllText(MarkerFile))["server"]}";
+            using (TcpListener listener = new(IPAddress.Loopback, 0))
+            {
+                listener.Start();
+                Port = ((IPEndPoint)listener.LocalEndpoint).Port;
+                listener.Stop();
+            }
+            ProcessStartInfo start = new(server, ["-m", $"{Folder}/models/{ModelFiles[0].File}", "--mmproj", $"{Folder}/models/{ModelFiles[1].File}",
+                "--host", "127.0.0.1", "--port", $"{Port}", "-c", "32768", "-np", "1", "--device", "none", "-ngl", "0", "--no-mmproj-offload",
+                "--offline", "--no-webui", "--jinja", "-a", "openh3ir-local"])
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                WorkingDirectory = Path.GetDirectoryName(server)
+            };
+            // The build's libraries sit beside the program.
+            start.Environment[OperatingSystem.IsMacOS() ? "DYLD_LIBRARY_PATH" : "LD_LIBRARY_PATH"] = Path.GetDirectoryName(server);
+            Logs.Info("[OpenH3-IR LLM] Starting the local CPU language model server...");
+            Server = Process.Start(start);
+            Server.OutputDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR LLM] {e.Data}");
+            Server.ErrorDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR LLM] {e.Data}");
+            Server.BeginOutputReadLine();
+            Server.BeginErrorReadLine();
+            using HttpClient local = new(new HttpClientHandler() { UseProxy = false }) { Timeout = TimeSpan.FromSeconds(5) };
+            Stopwatch waited = Stopwatch.StartNew();
+            while (waited.Elapsed < TimeSpan.FromMinutes(5))
+            {
+                if (Server.HasExited)
+                {
+                    throw new SwarmReadableErrorException($"The local language model server stopped while starting (exit code {Server.ExitCode}). Enable Verbose logs to see why.");
+                }
+                try
+                {
+                    using HttpResponseMessage health = await local.GetAsync($"http://127.0.0.1:{Port}/health", Program.GlobalProgramCancel);
+                    if (health.IsSuccessStatusCode)
+                    {
+                        return $"http://127.0.0.1:{Port}/v1";
+                    }
+                }
+                catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException)
+                {
+                    Program.GlobalProgramCancel.ThrowIfCancellationRequested();
+                }
+                await Task.Delay(500, Program.GlobalProgramCancel);
+            }
+            Stop();
+            throw new SwarmReadableErrorException("The local language model server did not become ready within 5 minutes.");
+        }
+        finally
+        {
+            Lock.Release();
+        }
+    }
+
+    /// <summary>Stops the server, if running.</summary>
+    public static void Stop()
+    {
+        if (Server is not null && !Server.HasExited)
+        {
+            Server.Kill(true);
+        }
+        Server = null;
+    }
+}
