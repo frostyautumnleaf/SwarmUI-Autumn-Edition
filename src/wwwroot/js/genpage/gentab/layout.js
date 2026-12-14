@@ -818,6 +818,14 @@ class GenTabLayout {
 
     /** Internal initialization of the generate tab. */
     init() {
+        // Lets the mouse wheel scroll the current LoRAs and presets list sideways when it does not fit.
+        let infoBar = document.querySelector('.t2i-subnav-extras');
+        infoBar?.addEventListener('wheel', (e) => {
+            if (!e.shiftKey && infoBar.scrollWidth > infoBar.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                infoBar.scrollLeft += e.deltaY;
+                e.preventDefault();
+            }
+        }, { passive: false });
         for (let tab of this.managedTabs) {
             tab.contentElem.style.height = '100%';
             tab.contentElem.style.width = '100%';

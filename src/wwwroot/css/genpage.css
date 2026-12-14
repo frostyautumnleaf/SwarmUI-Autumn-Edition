@@ -651,28 +651,73 @@ body.small-window > .tab-content.tab-hundred {
     word-break: normal;
 }
 .preset-in-list {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    height: 1.9rem;
+    vertical-align: middle;
+    padding-left: 0.65rem;
     border: 1px solid var(--light-border);
-    padding-left: 0.5rem;
-    border-radius: 1rem;
-    border-right: none;
-}
-.lora-weight-input {
-    width: 3rem;
-}
-.preset-remove-button {
-    display: inline-block;
-    color: var(--text);
-    font-weight: bold;
-    border: 1px solid var(--red);
+    border-left: 3px solid var(--emphasis);
     border-radius: 0.5rem;
-    margin-left: 0.2rem;
-    padding-left: 0.2rem;
-    padding-right: 0.2rem;
+    background-color: var(--background-soft);
+    overflow: hidden;
+}
+.preset-in-list + .preset-in-list {
+    margin-left: 0.4rem;
+}
+.preset-in-list:hover {
+    border-color: var(--box-selected-border);
+    border-left-color: var(--emphasis);
+}
+.preset-in-list > .lora-name {
+    max-width: 18rem;
+    margin-right: 0.65rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
     cursor: pointer;
 }
-.preset-remove-button:hover {
-    background-color: color-mix(in srgb, var(--red) 70%, black);
+.preset-in-list > select,
+.preset-in-list > .lora-weight-input,
+.preset-in-list > .preset-remove-button {
+    align-self: stretch;
+    border: 0;
+    border-left: 1px solid var(--light-border);
+    border-radius: 0;
+    background-color: transparent;
+}
+.preset-in-list > select {
+    color: var(--text-soft);
+    cursor: pointer;
+}
+.preset-in-list > select > option {
+    background-color: var(--background);
+    color: var(--text);
+}
+.preset-in-list > select:focus-visible,
+.preset-in-list > .lora-weight-input:focus-visible {
+    outline: 2px solid var(--emphasis);
+    outline-offset: -2px;
+}
+.lora-weight-input {
+    width: 3.5rem;
+    text-align: center;
+    font-weight: 600;
+}
+.preset-remove-button {
+    display: flex;
+    align-items: center;
+    padding: 0 0.6rem;
+    color: var(--text-soft);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+/* Preset chips have their title as bare text, so the button is their only element and needs its own gap. */
+.preset-in-list > .preset-remove-button:first-child {
+    margin-left: 0.65rem;
+}
+.preset-in-list > .preset-remove-button:hover {
+    background-color: var(--danger-button-background);
+    color: var(--danger-button-foreground);
 }
 .interrupt_line {
     display: block;
@@ -717,13 +762,19 @@ body.small-window > .tab-content.tab-hundred {
     order: 98;
     display: flex;
     align-items: center;
-    justify-content: flex-end;
+    /* 'safe' keeps the start of the list reachable by scrolling when it is wider than the space. */
+    justify-content: safe flex-end;
     gap: 14px;
     flex: 1 1 0;
     min-width: 0;
     overflow-x: auto;
     overflow-y: hidden;
+    scrollbar-width: thin;
     white-space: nowrap;
+}
+/* With LoRAs or presets selected, move to a new row rather than squeeze into a sliver beside the tabs. */
+.t2i-subnav-extras:has(.preset-in-list) {
+    min-width: min(30rem, 100%);
 }
 .t2i-bottom-shut .version-display {
     display: none;
