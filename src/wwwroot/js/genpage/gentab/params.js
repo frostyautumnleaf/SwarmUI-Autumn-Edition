@@ -1140,9 +1140,14 @@ function getGenInput(input_overrides = {}, input_preoverrides = {}) {
         delete input['sidelength'];
     }
     let videoModelParam = gen_param_types.find(p => p.id == 'videomodel');
-    if (videoModelParam && isParamEnabled(videoModelParam) && !input['videomodel'] && input['model']) {
+    if (videoModelParam && isParamEnabled(videoModelParam) && input['model']) {
         // With Image To Video enabled and no explicit Video Model, use the model chosen in the main model dropdown.
-        input['videomodel'] = input['model'];
+        // The hidden Video Model dropdown still holds a value (the first video model in its list), so a main model that does video itself has to replace it,
+        // otherwise the main model makes a default length video and the other model then redoes it from one frame.
+        let compat = modelsHelpers.compatClasses[currentModelHelper.curCompatClass];
+        if (!input['videomodel'] || (!videoModelParam.visible && compat?.isText2Video && compat?.isImage2Video)) {
+            input['videomodel'] = input['model'];
+        }
     }
     if (!input['vae'] || input['vae'] == 'Automatic') {
         input['automaticvae'] = true;
