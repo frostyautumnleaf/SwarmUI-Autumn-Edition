@@ -9,7 +9,7 @@ Under SwarmUI every one of those requests must stay on this machine, which this 
 
 The 'h3ir' package is only installed via SwarmUI's 'Install OpenH3-IR' button, so it is imported optionally.
 """
-import base64, contextlib, dataclasses, hashlib, html, ipaddress, json, os, re, tempfile
+import base64, contextlib, dataclasses, hashlib, html, ipaddress, itertools, json, os, re, tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -179,12 +179,57 @@ def gpu_turn(enabled: bool, llm_url: str):
         unload_llm(llm_url)
 
 
+def merge_views(subjects: list, manifest: list, views: set) -> list:
+    """Makes further pictures of a replacement part of the first picture's subject.
+    OpenH3-IR makes its own subject for every picture, so several pictures of one newcomer would read as several newcomers."""
+    from h3ir.models import Role
+    first = next((entry for entry in manifest if entry.role is Role.REPLACEMENT_SUBJECT), None)
+    newcomer = next((subject for subject in subjects if first and first.label in subject.sources), None)
+    if newcomer is None:
+        return subjects
+    extra = [entry.label for entry in manifest if entry.sha256 in views and entry is not first]
+    details = [list(newcomer.attributes)]
+    for label in extra:
+        shown = [subject for subject in subjects if label in subject.sources]
+        # Anything else in that picture is left out, as it is only there to show the newcomer.
+        view = next((subject for subject in shown if subject.kind == newcomer.kind), shown[0] if shown else None)
+        details.append(view.attributes if view else [])
+        newcomer.sources.append(label)
+    # One detail from each picture in turn, so the limit cannot use up all the room on the first views.
+    merged = {}
+    for turn in itertools.zip_longest(*details):
+        for attribute in turn:
+            if attribute:
+                merged.setdefault(attribute.lower(), attribute)
+    newcomer.attributes = list(merged.values())[:MAX_VIEW_ATTRIBUTES]
+    kept = [subject for subject in subjects if subject is newcomer or not set(subject.sources) <= set(extra)]
+    for number, subject in enumerate(kept, 1):
+        subject.label = f"<Subject {number}>"
+    return kept
+
+
+@contextlib.contextmanager
+def replacement_views(views: set):
+    """While active, OpenH3-IR treats the pictures with these hashes as more views of the replacement."""
+    if not views:
+        yield
+        return
+    from h3ir import plan
+    build = plan.build_subjects
+    plan.build_subjects = lambda manifest, cards: merge_views(build(manifest, cards), manifest, views)
+    try:
+        yield
+    finally:
+        plan.build_subjects = build
+
+
 @contextlib.contextmanager
 def asset_refs(assets: str):
     """Writes the attached files to a temporary folder and describes them to OpenH3-IR."""
     from h3ir.models import AssetKind, AssetRef, Role
     with tempfile.TemporaryDirectory(prefix="swarm_openh3ir_") as folder:
         refs = []
+        views = set()
         for index, item in enumerate(json.loads(assets or "[]")):
             raw = base64.b64decode(item["data"])
             extension = re.sub(r"[^a-z0-9]", "", str(item.get("ext", "")).lower()) or "bin"
@@ -193,9 +238,14 @@ def asset_refs(assets: str):
                 file.write(raw)
             length, frames = (None, None) if item["kind"] == "image" else media_length(path)
             refs.append(AssetRef(kind=AssetKind(item["kind"]), role=Role(item["role"]), sha256=hashlib.sha256(raw).hexdigest(), path=path, seconds=length, frames=frames, role_stated=True, replaces=item.get("replaces", "")))
-        yield refs
+            if item.get("view"):
+                views.add(refs[-1].sha256)
+        with replacement_views(views):
+            yield refs
 
 
+# Most visible details to list for a replacement shown in several pictures.
+MAX_VIEW_ATTRIBUTES = 32
 # A trigger phrase is a few words. Anything much longer is a list of training tags, which must not all be forced into the prompt.
 MAX_TRIGGER_CHARS = 200
 # Most of a description to pass on, per LoRA.
@@ -260,6 +310,18 @@ def lora_registry(triggers):
             set_config(config)
 
 
+def cite_views(brief: str, subjects: list) -> str:
+    """Adds back any picture of the replacement that the language model left out of its definition."""
+    newcomers = {subject.taken_over_by for subject in subjects if subject.taken_over_by}
+    for newcomer in [subject for subject in subjects if subject.label in newcomers]:
+        pictures = [source for source in newcomer.sources if source.startswith("<Picture")]
+        line = re.search(rf"^<Subject \d+> is\b.*{re.escape(pictures[0])}.*$", brief, re.MULTILINE) if len(pictures) > 1 else None
+        missing = [picture for picture in pictures if line and picture not in line.group(0)]
+        if missing:
+            brief = f"{brief[:line.end()]} It is also shown from other views in {', '.join(missing)}.{brief[line.end():]}"
+    return brief
+
+
 def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction, constraints=(), loras="[]"):
     """Compiles one prompt into one H3 brief."""
     import copy
@@ -287,8 +349,9 @@ def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort
         raise ValueError("OpenH3-IR refused this brief: " + "; ".join(str(finding) for finding in document.errors))
     if document.fell_back:
         print(f"[Swarm] OpenH3-IR fell back to a basic draft: {document.fallback_reason}")
-    print(f"[Swarm] OpenH3-IR compiled brief:\n{document.prompt}")
-    return document.prompt
+    written = cite_views(document.prompt, document.plan.subjects)
+    print(f"[Swarm] OpenH3-IR compiled brief:\n{written}")
+    return written
 
 
 def backend_profile() -> str:
@@ -309,7 +372,7 @@ def ask_model(backend, ask: str, seed: int) -> str:
     backend.require_available()
     # Plain lines rather than JSON: smaller models often repeat a JSON schema back instead of just answering.
     try:
-        return backend.chat([{"role": "user", "content": ask}], thinking=True, temperature=0.4, seed=seed, max_tokens=8000).content
+        return backend.chat([{"role": "user", "content": ask}], thinking=True, temperature=0.4, seed=seed, max_tokens=11000).content
     except Exception as ex:
         print(f"[Swarm] OpenH3-IR could not plan the clips, continuing without it: {ex}")
         return ""

@@ -1055,7 +1055,7 @@ public class ComfyUIBackendExtension : Extension
         OpenH3IRShots = T2IParamTypes.Register<int>(new("OpenH3 IR Shots", "Number of shots to cut the video into. 0 lets OpenH3-IR decide.",
             "0", Min: 0, Max: 10, FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 5, DoNotPreview: true
             ));
-        OpenH3IRImageRole = T2IParamTypes.Register<string>(new("OpenH3 IR Image Role", "What your attached prompt images are for.",
+        OpenH3IRImageRole = T2IParamTypes.Register<string>(new("OpenH3 IR Image Role", "What your attached prompt images are for.\nWith 'Replaces someone in the video', attach as many pictures of the newcomer as you like (other angles, poses, close-ups). They are all treated as the same one.",
             "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 6, DoNotPreview: true, GetValues: (_) => ["subject///Something in the shot", "replacement_subject///Replaces someone in the video", "environment///The setting", "style///A style to copy", "storyboard///Storyboard"]
             ));
         OpenH3IRReplaces = T2IParamTypes.Register<string>(new("OpenH3 IR Replaces", "Who or what in the attached video your picture takes over from, in your own words, eg 'the man in the red jacket'.\nNeeded when the video has more than one of that kind, or the picture is a different kind of thing, eg a robot for a man.",

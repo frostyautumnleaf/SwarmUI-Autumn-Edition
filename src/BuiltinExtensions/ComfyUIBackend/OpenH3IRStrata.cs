@@ -197,7 +197,7 @@ public static class OpenH3IRStrata
             ["args"] = args,
             // For the requests that reason: a short think, so a brief does not take much longer. Earlier reasoning is kept, which is Strata's default.
             ["reasoning_effort"] = "low",
-            ["reasoning_budget_tokens"] = 1024,
+            ["reasoning_budget_tokens"] = 4096,
             ["env"] = new JObject() { ["STRATA_NO_ARENA_THP"] = "1" }
         };
         if (projector is not null)

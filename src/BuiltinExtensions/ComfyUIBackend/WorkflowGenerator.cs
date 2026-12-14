@@ -2574,9 +2574,16 @@ public partial class WorkflowGenerator
                 addAsset("image", imageRole, image);
                 if (replacing)
                 {
-                    // There is one 'Replaces' box, so one picture takes someone's place. Any others are just things in the shot.
-                    assets.Last["replaces"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRReplaces, "");
-                    imageRole = "subject";
+                    if (imageRole == "replacement_subject")
+                    {
+                        assets.Last["replaces"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRReplaces, "");
+                        imageRole = "subject";
+                    }
+                    else
+                    {
+                        // Further pictures show the same newcomer, eg from other angles. Only the first one carries the replacement.
+                        assets.Last["view"] = true;
+                    }
                 }
             }
         }
