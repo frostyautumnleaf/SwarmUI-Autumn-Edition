@@ -149,9 +149,6 @@ class LoraHelper {
                 confinementInput.value = lora.confinement in this.confinementNames ? lora.confinement : '0';
                 let fixSize = () => {
                     let displayText = confinementInput.selectedOptions.length > 0 ? confinementInput.selectedOptions[0].text : '';
-                    if (confinementInput.value == '0') {
-                        displayText = '@';
-                    }
                     confinementInput.style.width = `${measureText(displayText) + 30}px`;
                 }
                 fixSize();
