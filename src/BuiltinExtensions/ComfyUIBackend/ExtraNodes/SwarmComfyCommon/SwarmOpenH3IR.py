@@ -81,6 +81,11 @@ def media_length(path: str):
         return seconds, frames
 
 
+def swap_inputs():
+    """Optional settings of both OpenH3-IR nodes."""
+    return {"gpu_swap": ("BOOLEAN", {"default": False, "tooltip": "Only for SwarmUI's GPU language model server: unload ComfyUI's models while it works, then unload it."})}
+
+
 def common_inputs():
     """The settings shared by both OpenH3-IR nodes."""
     return {
@@ -111,6 +116,37 @@ def local_backend(llm_url: str, llm_model: str):
     config = Config(llm=LLMConfig(base_url=llm_url.strip().rstrip("/"), model=llm_model.strip(), timeout_s=600.0))
     with local_client(config.llm.timeout_s) as client:
         yield Backend(config, client=client)
+
+
+def unload_llm(llm_url: str):
+    """Tells SwarmUI's GPU language model server (Strata) to unload, which returns once its video memory is free again."""
+    root = llm_url.strip().rstrip("/").removesuffix("/v1")
+    try:
+        # 'wait' lets a request that is still running finish first, for up to 300 seconds.
+        with local_client(330) as client:
+            status = client.post(f"{root}/unload?wait=1", json={}).json().get("status")
+        if status not in ("unloaded", "not loaded"):
+            print(f"[Swarm] OpenH3-IR: the language model did not unload (status: {status}).")
+    except Exception as ex:
+        print(f"[Swarm] OpenH3-IR: could not unload the language model: {ex}")
+
+
+@contextlib.contextmanager
+def gpu_turn(enabled: bool, llm_url: str):
+    """When the language model runs on the GPU, keeps only one side in video memory: ComfyUI's models are unloaded first,
+    and the language model is unloaded afterwards. ComfyUI loads its own models again when the next node needs them."""
+    if not enabled:
+        yield
+        return
+    import comfy.model_management
+    print("[Swarm] OpenH3-IR: unloading ComfyUI's models to give the language model the GPU.")
+    comfy.model_management.unload_all_models()
+    comfy.model_management.soft_empty_cache()
+    try:
+        yield
+    finally:
+        # Also after an error or an interrupt, or ComfyUI's next load would share the GPU with the language model.
+        unload_llm(llm_url)
 
 
 @contextlib.contextmanager
@@ -302,7 +338,7 @@ def with_music(brief: str, music: str) -> str:
 class SwarmOpenH3IRPrompt:
     @classmethod
     def INPUT_TYPES(s):
-        return {"required": {"prompt": ("STRING", {"multiline": True, "default": ""}), **common_inputs()}}
+        return {"required": {"prompt": ("STRING", {"multiline": True, "default": ""}), **common_inputs()}, "optional": swap_inputs()}
 
     CATEGORY = "SwarmUI/video"
     RETURN_TYPES = ("STRING",)
@@ -312,8 +348,8 @@ class SwarmOpenH3IRPrompt:
     OUTPUT_NODE = True
     DESCRIPTION = "Compiles a prompt and its references into a MiniMax H3 brief with OpenH3-IR, using a local language model only."
 
-    def compile(self, prompt, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets):
-        with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs:
+    def compile(self, prompt, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets, gpu_swap=False):
+        with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs, gpu_turn(gpu_swap, llm_url):
             brief = compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction)
         return {"ui": {"swarm_openh3ir_prompt": [brief]}, "result": (brief,)}
 
@@ -331,7 +367,7 @@ class SwarmOpenH3IRClipPrompts:
             "count": ("INT", {"default": 2, "min": 1, "max": MAX_CLIPS}),
             "parts": ("STRING", {"default": "[]", "tooltip": "Optional ready-made prompt per clip, as a JSON list. Empty lets the language model split the prompt."}),
             "durations": ("STRING", {"default": "[]", "tooltip": "Optional length in seconds of each clip, as a JSON list. Empty uses 'seconds' for all."}),
-            **common_inputs()}}
+            **common_inputs()}, "optional": swap_inputs()}
 
     CATEGORY = "SwarmUI/video"
     RETURN_TYPES = ("STRING",) * MAX_CLIPS
@@ -339,11 +375,11 @@ class SwarmOpenH3IRClipPrompts:
     FUNCTION = "compile"
     OUTPUT_NODE = True
 
-    def compile(self, prompt, count, parts, durations, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets):
+    def compile(self, prompt, count, parts, durations, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets, gpu_swap=False):
         import comfy.model_management
         given = [str(part) for part in json.loads(parts or "[]") if str(part).strip()]
         lengths = [float(length) for length in json.loads(durations or "[]")]
-        with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs:
+        with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs, gpu_turn(gpu_swap, llm_url):
             scene, music = "", ""
             if given:
                 sections = [given[min(i, len(given) - 1)] for i in range(count)]

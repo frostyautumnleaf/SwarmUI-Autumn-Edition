@@ -140,11 +140,16 @@ public class ComfyUIBackendExtension : Extension
         {
             FeaturesSupported.UnionWith(["openh3ir_llm"]);
         }
+        if (OpenH3IRStrata.IsInstalled)
+        {
+            FeaturesSupported.UnionWith(["openh3ir_llm_gpu"]);
+        }
         if (OpenH3IRLocalLLM.IsModelDownloaded)
         {
             FeaturesSupported.UnionWith(["openh3ir_model"]);
         }
         Program.PreShutdownEvent += OpenH3IRLocalLLM.Stop;
+        Program.PreShutdownEvent += OpenH3IRStrata.Stop;
         if (Directory.Exists($"{FilePath}DLNodes/ComfyUI-OpenH3-IR"))
         {
             FeaturesSupported.UnionWith(["openh3ir"]);
@@ -741,6 +746,9 @@ public class ComfyUIBackendExtension : Extension
     /// <summary>If true, OpenH3-IR asks for no music.</summary>
     public static T2IRegisteredParam<bool> OpenH3IRNoMusic;
 
+    /// <summary>Whether the built-in OpenH3-IR language model runs on the GPU (with Strata), taking turns with ComfyUI's models.</summary>
+    public static T2IRegisteredParam<bool> OpenH3IRUseGPU;
+
     /// <summary>Integer parameters for OpenH3-IR.</summary>
     public static T2IRegisteredParam<int> OpenH3IRShots, OpenH3IRSeed;
 
@@ -1026,14 +1034,17 @@ public class ComfyUIBackendExtension : Extension
         GroupOpenH3IR = new T2IParamGroup("OpenH3 IR", Toggles: true, Open: false, OrderPriority: 39, Parent: T2IParamTypes.GroupAdvancedVideo,
             Description: "Rewrites your prompt and attached references into the structured brief MiniMax H3 is built to read, using <a target=\"_blank\" href=\"https://github.com/ruashots/open-h3-ir\">OpenH3-IR</a>.\nNeeds a language model running on this machine (click 'Set up local CPU LLM' below, or use eg Ollama or LM Studio), with vision support if you attach pictures or videos. Only local addresses are allowed.\nWrite @speaks(\"a line\") to lock exact dialogue.");
         string irFlags = "openh3ir,minimax_h3";
-        OpenH3IRLLMUrl = T2IParamTypes.Register<string>(new("OpenH3 IR LLM URL", "OpenAI-compatible address of a language model on this machine, ending in /v1.\nLeave empty to use the built-in CPU server (see the 'Set up local CPU LLM' button).\nOnly 127.0.0.1 / localhost are accepted.\nOllama uses http://127.0.0.1:11434/v1, LM Studio http://127.0.0.1:1234/v1.",
+        OpenH3IRLLMUrl = T2IParamTypes.Register<string>(new("OpenH3 IR LLM URL", "OpenAI-compatible address of a language model on this machine, ending in /v1.\nLeave empty to use the built-in server (llama.cpp on the CPU, see the 'Set up local CPU LLM' button, or Strata on the GPU with 'OpenH3 IR Use GPU').\nOnly 127.0.0.1 / localhost are accepted.\nOllama uses http://127.0.0.1:11434/v1, LM Studio http://127.0.0.1:1234/v1.",
             "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 1, DoNotPreview: true
             ));
         OpenH3IRLLMModel = T2IParamTypes.Register<string>(new("OpenH3 IR LLM Model", "Name of the model to use on that server.\nLeave empty if the server only has one model.",
             "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2, DoNotPreview: true
             ));
-        OpenH3IRModelPath = T2IParamTypes.Register<string>(new("OpenH3 IR Model Path", "Full path to a GGUF model file on this computer for the built-in CPU server, instead of the default one.\nA file with 'mmproj' in its name in the same folder is used automatically, and is needed to read pictures or videos.\nOpenH3-IR itself was developed with Qwen3.6 27B (4-bit, with vision).\nOnly used when 'OpenH3 IR LLM URL' is empty, and needs 'Set up local CPU LLM' to have been run once.",
+        OpenH3IRModelPath = T2IParamTypes.Register<string>(new("OpenH3 IR Model Path", "Full path to a GGUF model file on this computer for the built-in server, instead of the default one.\nA file with 'mmproj' in its name in the same folder is used automatically, and is needed to read pictures or videos.\nOpenH3-IR itself was developed with Qwen3.6 27B (4-bit, with vision).\nOnly used when 'OpenH3 IR LLM URL' is empty, and needs 'Set up local CPU LLM' to have been run once.",
             "", IgnoreIf: "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.InstallFeatures, OrderPriority: 2.5, DoNotPreview: true
+            ));
+        OpenH3IRUseGPU = T2IParamTypes.Register<bool>(new("OpenH3 IR Use GPU", "Runs the language model on your NVIDIA card with Strata, instead of on the CPU with llama.cpp.\nOnly one side holds video memory at a time: ComfyUI's models are unloaded, Strata loads, writes the brief and unloads, then ComfyUI loads its models again.\nNeeds the 'Set up local GPU LLM' button once, and a Qwen4-35B-A3B '.gguf' in 'OpenH3 IR Model Path' (with its mmproj file beside it to read pictures).\nHas no effect if 'OpenH3 IR LLM URL' is filled in.",
+            "false", IgnoreIf: "false", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2.8, DoNotPreview: true
             ));
         OpenH3IRCreativity = T2IParamTypes.Register<string>(new("OpenH3 IR Invention", "How much the writer adds where your prompt is silent.",
             "balanced", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 3, DoNotPreview: true, GetValues: (_) => ["restrained", "balanced", "bold", "extreme"]

@@ -2546,11 +2546,14 @@ public partial class WorkflowGenerator
     {
         string url = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMUrl, "");
         string model = UserInput.Get(ComfyUIBackendExtension.OpenH3IRLLMModel, "");
+        bool swapGPU = false;
         if (string.IsNullOrWhiteSpace(url))
         {
-            // The built-in server holds exactly one model, so no model name is needed.
-            url = OpenH3IRLocalLLM.EnsureRunning(UserInput.Get(ComfyUIBackendExtension.OpenH3IRModelPath, "")).GetAwaiter().GetResult();
-            model = "";
+            swapGPU = UserInput.Get(ComfyUIBackendExtension.OpenH3IRUseGPU, false);
+            string path = UserInput.Get(ComfyUIBackendExtension.OpenH3IRModelPath, "");
+            url = (swapGPU ? OpenH3IRStrata.EnsureRunning(path) : OpenH3IRLocalLLM.EnsureRunning(path)).GetAwaiter().GetResult();
+            // The built-in servers hold exactly one model each, so no model name is needed.
+            model = swapGPU ? OpenH3IRStrata.ModelName : "";
         }
         if (!Uri.TryCreate(url, UriKind.Absolute, out Uri parsed) || !parsed.IsLoopback)
         {
@@ -2602,7 +2605,7 @@ public partial class WorkflowGenerator
                 addAsset("image", "frame_anchor_last", last);
             }
         }
-        return new JObject()
+        JObject result = new()
         {
             ["seconds"] = Math.Max(0.2, frames / (double)(UsesH3Extender() ? H3ExtenderFPS : UserInput.Get(T2IParamTypes.VideoFPS, 24))),
             ["aspect"] = $"{UserInput.GetImageWidth()}:{UserInput.GetImageHeight()}",
@@ -2616,6 +2619,11 @@ public partial class WorkflowGenerator
             ["direction"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRDirection, ""),
             ["assets"] = assets.ToString(Newtonsoft.Json.Formatting.None)
         };
+        if (swapGPU)
+        {
+            result["gpu_swap"] = true;
+        }
+        return result;
     }
 
     public JArray CreateConditioningDirect(string prompt, JArray clip, T2IModel model, bool isPositive, string id = null, JArray attachImages = null, int steps = -1)

@@ -16,7 +16,7 @@
 #   SWARM_SANDBOX_RW    Extra folders to expose writable, separated by ':'.
 #
 # Options:
-#   --openh3model <file.gguf>   Model for OpenH3 IR's built-in CPU server, used when 'OpenH3 IR Model Path' is left empty.
+#   --openh3model <file.gguf>   Model for OpenH3 IR's built-in server, used when 'OpenH3 IR Model Path' is left empty.
 #                               Its folder is exposed read-only, so an mmproj file beside it is found too.
 # All other arguments are passed on to SwarmUI.
 #
