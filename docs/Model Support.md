@@ -515,6 +515,7 @@ For upscaling with SD3, the `Refiner Do Tiling` parameter is highly recommended 
 - It uses a tiny Qwen 3 600M ("0.6B") text encoder. This will be autodownloaded.
 - It uses the Qwen Image VAE. This will be autodownloaded.
 - **Parameters:**
+    - **Presets:** with this model selected, `Resolution Preset` (in Resolution) and `Sampling Preset` (above `Steps`) offer ready-made values, including Turbo settings.
     - **Prompt:** Trained on both booru style tag prompts (`1girl, etc`) and natural language prompts. They have official specific writing guidance [here](<https://huggingface.co/circlestone-labs/Anima#prompting>)
     - **CFG Scale:** Regular CFG scales (eg `4`) work.
     - **Steps:** Regular 20+ steps.

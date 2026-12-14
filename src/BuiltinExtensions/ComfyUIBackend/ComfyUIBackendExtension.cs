@@ -741,7 +741,7 @@ public class ComfyUIBackendExtension : Extension
     public static T2IParamGroup GroupOpenH3IR;
 
     /// <summary>String parameters for OpenH3-IR. 'OpenH3IRCreativity' is always sent when the group is enabled, so its presence marks the group as on.</summary>
-    public static T2IRegisteredParam<string> OpenH3IRLLMUrl, OpenH3IRLLMModel, OpenH3IRModelPath, OpenH3IRCreativity, OpenH3IREffort, OpenH3IRImageRole, OpenH3IRVideoRole, OpenH3IRAudioRole, OpenH3IRDirection;
+    public static T2IRegisteredParam<string> OpenH3IRLLMUrl, OpenH3IRLLMModel, OpenH3IRModelPath, OpenH3IRCreativity, OpenH3IREffort, OpenH3IRImageRole, OpenH3IRReplaces, OpenH3IRVideoRole, OpenH3IRAudioRole, OpenH3IRDirection;
 
     /// <summary>If true, OpenH3-IR asks for no music.</summary>
     public static T2IRegisteredParam<bool> OpenH3IRNoMusic;
@@ -1056,7 +1056,10 @@ public class ComfyUIBackendExtension : Extension
             "0", Min: 0, Max: 10, FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 5, DoNotPreview: true
             ));
         OpenH3IRImageRole = T2IParamTypes.Register<string>(new("OpenH3 IR Image Role", "What your attached prompt images are for.",
-            "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 6, DoNotPreview: true, GetValues: (_) => ["subject///Something in the shot", "environment///The setting", "style///A style to copy", "storyboard///Storyboard"]
+            "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 6, DoNotPreview: true, GetValues: (_) => ["subject///Something in the shot", "replacement_subject///Replaces someone in the video", "environment///The setting", "style///A style to copy", "storyboard///Storyboard"]
+            ));
+        OpenH3IRReplaces = T2IParamTypes.Register<string>(new("OpenH3 IR Replaces", "Who or what in the attached video your picture takes over from, in your own words, eg 'the man in the red jacket'.\nNeeded when the video has more than one of that kind, or the picture is a different kind of thing, eg a robot for a man.",
+            "", IgnoreIf: "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 6.5, DependNonDefault: OpenH3IRImageRole.Type.ID, DoNotPreview: true
             ));
         OpenH3IRVideoRole = T2IParamTypes.Register<string>(new("OpenH3 IR Video Role", "What your attached prompt videos are for.",
             "subject", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 7, IsAdvanced: true, DoNotPreview: true, GetValues: (_) => ["subject///Copy what is in it", "structure///Copy how it is shot", "edit_source///Edit it", "continuation_source///Carry on from it"]

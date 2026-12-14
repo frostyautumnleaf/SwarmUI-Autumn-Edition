@@ -195,13 +195,16 @@ public static class OpenH3IRStrata
             ["model_name"] = ModelName,
             ["tokenizer"] = $"{pack}/tokenizer",
             ["args"] = args,
+            // For the requests that reason: a short think, so a brief does not take much longer. Earlier reasoning is kept, which is Strata's default.
+            ["reasoning_effort"] = "low",
+            ["reasoning_budget_tokens"] = 1024,
             ["env"] = new JObject() { ["STRATA_NO_ARENA_THP"] = "1" }
         };
         if (projector is not null)
         {
             args.Add("--vision");
             // 'elastic' off: the reader takes its video memory before the engine sizes itself. Started later, it finds the card full and falls back to the CPU.
-            config["vision"] = new JObject() { ["exe"] = $"{Source}/build-vision/bin/strata-vision", ["mmproj"] = projector, ["model"] = model, ["gpu"] = true, ["elastic"] = false };
+            config["vision"] = new JObject() { ["exe"] = $"{Source}/build-vision/bin/strata-vision", ["mmproj"] = projector, ["model"] = model, ["gpu"] = true, ["elastic"] = false, ["min_tokens"] = 1024 };
             Logs.Info($"[OpenH3-IR Strata] Using vision file {Path.GetFileName(projector)}");
         }
         else

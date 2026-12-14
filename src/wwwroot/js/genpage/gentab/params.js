@@ -750,6 +750,7 @@ function genInputs(delay_final = false) {
                 }
             });
             resTrick();
+            setupModelPresets();
         }
         autoRevealRevision();
         let inputPrompt = document.getElementById('input_prompt');
@@ -1540,6 +1541,10 @@ function hideUnsupportableParams() {
             }
             // 'H3 Extender Shot Per Clip' only means something while the 'OpenH3 IR' group is on. (IDs keep letters only.)
             if (param.id == 'hextendershotperclip' && !document.getElementById('input_group_content_openhir_toggle')?.checked) {
+                show = false;
+            }
+            // 'OpenH3 IR Replaces' only means something for a picture that takes someone's place.
+            if (param.id == 'openhirreplaces' && document.getElementById('input_openhirimagerole')?.value != 'replacement_subject') {
                 show = false;
             }
             if (param.depend_non_default) {

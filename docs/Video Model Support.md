@@ -497,6 +497,7 @@ https://github.com/user-attachments/assets/f20a2d4c-a667-47e1-9da8-82b3e1d55792
 - It has a unique video VAE and a unique separate audio VAE. These will be automatically downloaded for you.
     - The video VAE encodes 2 latents for frameCount=5, and then +5 latents for each 17 additional frames.
 - **Parameters:**
+    - **Presets:** with this model selected, `Resolution Preset` (in Resolution) and `Sampling Preset` (above `Steps`) offer ready-made values, including Turbo LoRA and FastH3 settings. A Turbo LoRA still has to be selected by you.
     - **Prompt:** Works best with long proper LLM prompts, but short ones still go fine
         - The model generates audio, so remember to prompt for what the audio should be
         - You can prompt for multiple shots at different times in the video and it will work
@@ -605,6 +606,8 @@ With a MiniMax H3 model selected, click `Install H3 Extender` under `Advanced Vi
 - `OpenH3 IR Use GPU` runs the built-in model on your NVIDIA card with [Strata-Laminated](<https://github.com/frostyautumnleaf/Strata-Laminated>) instead. `Set up local GPU LLM` downloads its source and builds the Qwen4 engine and GPU picture reader (Linux, CUDA toolkit, CMake, Ninja, a C++ compiler, git, Python 3.10+). Strata runs Qwen4-35B-A3B only, so set `OpenH3 IR Model Path` to its `.gguf` (the first file, if split), with the `mmproj` file beside it for pictures. The first use of a model prepares a small index of it. ComfyUI's models are unloaded while the brief is written and Strata unloads afterwards, so only one of them holds video memory at a time. This does not apply to your own server, or to other ComfyUI backends on the same card.
 - Or use your own server (Ollama, LM Studio...), with vision support if you attach pictures or videos. SwarmUI only allows `127.0.0.1`/`localhost` addresses.
 - Attached prompt images, videos, and audio are sent as references. With none attached, the Init Image and Video End Image are sent as first and last frames.
+- To swap someone in a video for someone in a picture, attach both, set `OpenH3 IR Image Role` to `Replaces someone in the video`, and prompt for the swap (eg `Replace the man with the woman in the picture`). The first video is then treated as the clip to edit, whatever `OpenH3 IR Video Role` says. Name who to replace in `OpenH3 IR Replaces` if the clip has more than one of that kind, or if the picture is a different kind of thing (eg a robot for a man). H3 redraws the whole video, so set the frame count and aspect ratio to match the clip.
+- Selected LoRAs are described to the language model: the trigger phrase where SwarmUI detects one (it is also placed in the brief word for word), and otherwise the LoRA's description and usage hint.
 - `@speaks("...")` in the prompt locks a line of dialogue word for word. Video references need `ffmpeg` installed.
 - The compiled brief is saved as the `Prompt` in the video's metadata (your own text is kept as `original_prompt`, which `Reuse Parameters` restores), and printed in the ComfyUI log.
 - The third-party pack is pinned to a reviewed commit and `open-h3-ir==0.4.1`. Its own ComfyUI nodes also work in the Comfy Workflow tab, under the same local-only restriction.

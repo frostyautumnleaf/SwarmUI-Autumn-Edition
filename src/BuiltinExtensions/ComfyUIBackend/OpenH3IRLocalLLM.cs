@@ -248,9 +248,9 @@ public static class OpenH3IRLocalLLM
                 Port = ((IPEndPoint)listener.LocalEndpoint).Port;
                 listener.Stop();
             }
-            // Reasoning off is what OpenH3-IR recommends. It sets temperature itself on each request and recommends no other sampling values, so those stay at llama.cpp's defaults.
+            // Low reasoning with a small budget, for the requests that reason: OpenH3-IR's JSON questions turn it off themselves. OpenH3-IR sets temperature itself on each request and recommends no other sampling values, so those stay at llama.cpp's defaults.
             List<string> arguments = ["-m", model, "--host", "127.0.0.1", "--port", $"{Port}", "-c", $"{ContextSize}", "-np", "1", "--device", "none", "-ngl", "0",
-                "--offline", "--no-webui", "--jinja", "--reasoning", "off", "-lzm", "on", "--load-mode", "mmap", "-a", "openh3ir-local"];
+                "--offline", "--no-webui", "--jinja", "--reasoning", "on", "--reasoning-effort", "low", "--reasoning-budget", "1024", "--reasoning-preserve", "-lzm", "on", "--load-mode", "mmap", "-a", "openh3ir-local"];
             // Benchmarked on an 8-core/16-thread CPU: writing is fastest on the physical cores (llama.cpp's default), while reading prompts
             // was 10-20% faster with 1.5x as many threads. Using every hardware thread for writing halved its speed.
             int cores = PhysicalCores();
@@ -260,7 +260,7 @@ public static class OpenH3IRLocalLLM
             }
             if (projector is not null)
             {
-                arguments.AddRange(["--mmproj", projector, "--no-mmproj-offload"]);
+                arguments.AddRange(["--mmproj", projector, "--no-mmproj-offload", "--image-min-tokens", "1024"]);
                 Logs.Info($"[OpenH3-IR LLM] Using vision file {Path.GetFileName(projector)}");
             }
             else

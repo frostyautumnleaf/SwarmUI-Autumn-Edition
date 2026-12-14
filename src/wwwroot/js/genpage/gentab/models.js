@@ -1196,6 +1196,7 @@ class CurrentModelHelper {
             this.curModel = name;
         }
         reviseBackendFeatureSet();
+        updateModelPresets();
         modelPresetLinkManager.addPresetsFrom('Stable-Diffusion', this.curModel);
         this.getModelParam().dispatchEvent(new Event('change'));
         let aspect = document.getElementById('input_aspectratio');

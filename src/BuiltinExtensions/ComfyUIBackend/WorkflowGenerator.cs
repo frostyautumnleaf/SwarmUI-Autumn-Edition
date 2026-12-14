@@ -2564,11 +2564,20 @@ public partial class WorkflowGenerator
         {
             assets.Add(new JObject() { ["kind"] = kind, ["role"] = role, ["ext"] = file.Type.Extension, ["data"] = file.AsBase64 });
         }
+        bool replacing = false;
         if (UserInput.TryGet(T2IParamTypes.PromptImages, out List<Image> images))
         {
+            string imageRole = UserInput.Get(ComfyUIBackendExtension.OpenH3IRImageRole, "subject");
+            replacing = imageRole == "replacement_subject" && images.Count > 0;
             foreach (Image image in images.Take(9))
             {
-                addAsset("image", UserInput.Get(ComfyUIBackendExtension.OpenH3IRImageRole, "subject"), image);
+                addAsset("image", imageRole, image);
+                if (replacing)
+                {
+                    // There is one 'Replaces' box, so one picture takes someone's place. Any others are just things in the shot.
+                    assets.Last["replaces"] = UserInput.Get(ComfyUIBackendExtension.OpenH3IRReplaces, "");
+                    imageRole = "subject";
+                }
             }
         }
         if (UserInput.TryGet(T2IParamTypes.PromptVideos, out List<VideoFile> videos))
@@ -2576,6 +2585,12 @@ public partial class WorkflowGenerator
             foreach (VideoFile video in videos.Take(3))
             {
                 addAsset("video", UserInput.Get(ComfyUIBackendExtension.OpenH3IRVideoRole, "subject"), video);
+                if (replacing)
+                {
+                    // Replacing someone only makes sense in a clip being edited, so the first video is that clip.
+                    assets.Last["role"] = "edit_source";
+                    replacing = false;
+                }
             }
         }
         if (UserInput.TryGet(T2IParamTypes.PromptAudios, out List<AudioFile> audios))
@@ -2623,7 +2638,50 @@ public partial class WorkflowGenerator
         {
             result["gpu_swap"] = true;
         }
+        JArray loras = CreateOpenH3IRLoraNotes();
+        if (loras.Count > 0)
+        {
+            result["loras"] = loras.ToString(Newtonsoft.Json.Formatting.None);
+        }
         return result;
+    }
+
+    /// <summary>What OpenH3 IR's writer is told about the LoRAs applied to the video: the name, trigger phrase, description, and usage hint of each.</summary>
+    public JArray CreateOpenH3IRLoraNotes()
+    {
+        JArray notes = [];
+        if (!UserInput.TryGet(T2IParamTypes.Loras, out List<string> loras))
+        {
+            return notes;
+        }
+        List<string> weights = UserInput.Get(T2IParamTypes.LoraWeights);
+        List<string> confinements = UserInput.Get(T2IParamTypes.LoraSectionConfinement);
+        // LoRAs confined to the refiner, a segment and so on do not affect the video that the brief is for.
+        int[] videoSections = [-1, 0, T2IParamInput.SectionID_BaseOnly, T2IParamInput.SectionID_Video];
+        T2IModelHandler loraHandler = Program.T2IModelSets["LoRA"];
+        for (int i = 0; i < loras.Count; i++)
+        {
+            if (confinements is not null && i < confinements.Count && !videoSections.Contains(int.Parse(confinements[i])))
+            {
+                continue;
+            }
+            if (weights is not null && i < weights.Count && double.TryParse(weights[i], out double weight) && weight == 0)
+            {
+                continue;
+            }
+            if (!loraHandler.Models.TryGetValue(loras[i] + ".safetensors", out T2IModel lora) && !loraHandler.Models.TryGetValue(loras[i], out lora))
+            {
+                continue;
+            }
+            notes.Add(new JObject()
+            {
+                ["name"] = lora.Metadata?.Title ?? lora.Name,
+                ["trigger"] = lora.Metadata?.TriggerPhrase ?? "",
+                ["description"] = lora.Metadata?.Description ?? "",
+                ["usage"] = lora.Metadata?.UsageHint ?? ""
+            });
+        }
+        return notes;
     }
 
     public JArray CreateConditioningDirect(string prompt, JArray clip, T2IModel model, bool isPositive, string id = null, JArray attachImages = null, int steps = -1)

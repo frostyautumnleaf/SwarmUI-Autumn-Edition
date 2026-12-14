@@ -9,7 +9,8 @@ Under SwarmUI every one of those requests must stay on this machine, which this 
 
 The 'h3ir' package is only installed via SwarmUI's 'Install OpenH3-IR' button, so it is imported optionally.
 """
-import base64, contextlib, hashlib, ipaddress, json, os, re, tempfile
+import base64, contextlib, dataclasses, hashlib, html, ipaddress, json, os, re, tempfile
+from pathlib import Path
 from urllib.parse import urlsplit
 
 SPEAKS = re.compile(r'@speaks\(\s*"((?:[^"\\]|\\.)*)"\s*\)')
@@ -81,9 +82,12 @@ def media_length(path: str):
         return seconds, frames
 
 
-def swap_inputs():
+def optional_inputs():
     """Optional settings of both OpenH3-IR nodes."""
-    return {"gpu_swap": ("BOOLEAN", {"default": False, "tooltip": "Only for SwarmUI's GPU language model server: unload ComfyUI's models while it works, then unload it."})}
+    return {
+        "gpu_swap": ("BOOLEAN", {"default": False, "tooltip": "Only for SwarmUI's GPU language model server: unload ComfyUI's models while it works, then unload it."}),
+        "loras": ("STRING", {"default": "[]", "tooltip": "JSON list describing the LoRAs on the video model: name, trigger, description, usage."}),
+    }
 
 
 def common_inputs():
@@ -103,6 +107,21 @@ def common_inputs():
     }
 
 
+# Writing models often do not stop when a brief is finished, and write its last sections again. Asking for a marker to end on prevents that.
+# Wording that names the sections, or only says not to repeat them, does not help. The reply is cut at the marker here rather than with a
+# 'stop' string, which some servers would also apply to the model's reasoning.
+END_MARK = "<<END>>"
+END_ASK = f"When your answer is complete, write {END_MARK} on a line of its own."
+
+
+def writes_brief(messages: list) -> bool:
+    """Whether this request is answered with a whole brief."""
+    system = messages[0]
+    content = system.get("content")
+    # OpenH3-IR's writing prompts name the music section, and its correction prompt says 'H3 brief'. Its other prompts do neither.
+    return system.get("role") == "system" and isinstance(content, str) and ("non_diegetic_music" in content or "H3 brief" in content)
+
+
 @contextlib.contextmanager
 def local_backend(llm_url: str, llm_model: str):
     """An OpenH3-IR backend that can only talk to a language model on this machine."""
@@ -114,8 +133,19 @@ def local_backend(llm_url: str, llm_model: str):
     except ImportError as ex:
         raise RuntimeError("OpenH3-IR is not installed. Use the 'Install OpenH3-IR' button under 'Advanced Video' with a MiniMax H3 model selected.") from ex
     config = Config(llm=LLMConfig(base_url=llm_url.strip().rstrip("/"), model=llm_model.strip(), timeout_s=600.0))
+    class WritingBackend(Backend):
+        def chat(self, messages, **kwargs):
+            if not writes_brief(messages):
+                return super().chat(messages, **kwargs)
+            # OpenH3-IR turns reasoning off. It stays off for its JSON questions, which it only answers reliably that way.
+            kwargs["thinking"] = True
+            system = {**messages[0], "content": f"{messages[0]['content']}\n\n{END_ASK}"}
+            reply = super().chat([system, *messages[1:]], **kwargs)
+            reply.content = reply.content.split(END_MARK, 1)[0].rstrip()
+            return reply
+
     with local_client(config.llm.timeout_s) as client:
-        yield Backend(config, client=client)
+        yield WritingBackend(config, client=client)
 
 
 def unload_llm(llm_url: str):
@@ -162,11 +192,75 @@ def asset_refs(assets: str):
             with open(path, "wb") as file:
                 file.write(raw)
             length, frames = (None, None) if item["kind"] == "image" else media_length(path)
-            refs.append(AssetRef(kind=AssetKind(item["kind"]), role=Role(item["role"]), sha256=hashlib.sha256(raw).hexdigest(), path=path, seconds=length, frames=frames, role_stated=True))
+            refs.append(AssetRef(kind=AssetKind(item["kind"]), role=Role(item["role"]), sha256=hashlib.sha256(raw).hexdigest(), path=path, seconds=length, frames=frames, role_stated=True, replaces=item.get("replaces", "")))
         yield refs
 
 
-def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction, constraints=()):
+# A trigger phrase is a few words. Anything much longer is a list of training tags, which must not all be forced into the prompt.
+MAX_TRIGGER_CHARS = 200
+# Most of a description to pass on, per LoRA.
+MAX_LORA_TEXT_CHARS = 600
+
+
+def plain_text(value) -> str:
+    """One line of plain text from a LoRA's metadata, which is often HTML."""
+    text = html.unescape(re.sub(r"<[^>]*>", " ", str(value or "")))
+    return " ".join(text.split())
+
+
+def lora_notes(loras: str):
+    """What the writer is told about the LoRAs, and the trigger phrases that must be in the brief letter for letter.
+    A LoRA with trigger words is described by them, one without by its description."""
+    from h3ir.lora import trigger_problem
+    lines, triggers = [], []
+    entries = json.loads(loras or "[]")
+    # Share the room between LoRAs, so that many long descriptions don't push the last ones out.
+    limit = min(MAX_LORA_TEXT_CHARS, 2000 // max(1, len(entries)))
+    for lora in entries:
+        name = plain_text(lora.get("name"))
+        # A trigger is not HTML, and has to stay letter for letter.
+        trigger = " ".join(str(lora.get("trigger") or "").split()).replace(";", ",").strip(" ,")
+        description = plain_text(lora.get("description"))[:limit]
+        usage = plain_text(lora.get("usage"))[:limit]
+        if trigger and len(trigger) <= MAX_TRIGGER_CHARS:
+            line = f"- {name}: its trigger words are: {trigger} . Write them exactly like that, letter for letter, where the prompt describes what they stand for."
+            if not trigger_problem(trigger):
+                triggers.append(trigger)
+        elif trigger:
+            line = f"- {name}: it was trained on these tags, use only the ones that fit: {trigger[:MAX_LORA_TEXT_CHARS]}"
+        else:
+            line = f"- {name}: it has no trigger words. Its description: {description or 'none'}"
+        lines.append(f"{line} Usage: {usage}" if usage else line)
+    if not lines:
+        return "", []
+    head = ("LoRAs are loaded into the video model. Write the prompt so that each one has something to act on, going by its note, "
+            "without going against the request. A note that is only about speed or quality needs nothing in the prompt.")
+    return "\n".join([head, *lines]), triggers
+
+
+@contextlib.contextmanager
+def lora_registry(triggers):
+    """Lists the trigger phrases in OpenH3-IR's own LoRA registry for one compile, which makes it place them in the brief letter for letter."""
+    if not triggers:
+        yield []
+        return
+    from h3ir.config import get_config, set_config
+    config = get_config()
+    with tempfile.TemporaryDirectory(prefix="swarm_openh3ir_lora_") as folder:
+        chosen = []
+        for index, trigger in enumerate(triggers):
+            os.mkdir(os.path.join(folder, str(index)))
+            with open(os.path.join(folder, str(index), "howtouse.md"), "w", encoding="utf-8") as file:
+                file.write(f'---\nid: swarm{index}\ntriggers:\n  - text: "{trigger}"\n---\n')
+            chosen.append({"id": f"swarm{index}"})
+        set_config(dataclasses.replace(config, paths=dataclasses.replace(config.paths, lora_dirs=(Path(folder),))))
+        try:
+            yield chosen
+        finally:
+            set_config(config)
+
+
+def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction, constraints=(), loras="[]"):
     """Compiles one prompt into one H3 brief."""
     import copy
     from h3ir.compile import compile_brief
@@ -174,11 +268,18 @@ def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort
     from h3ir.plan import ProfileOptions
     spoken = SPEAKS.findall(prompt)
     intent = SPEAKS.sub(lambda m: f'"{m.group(1)}"', prompt)
-    brief = Brief(intent=intent, assets=copy.deepcopy(refs), seconds=seconds, aspect=aspect, creativity=creativity, effort=effort, silent=no_music,
-                  shots=shots or None, constraints=list(constraints), dialogue=[DialogueLine(text=line) for line in spoken],
-                  director_profile={"name": "Custom", "notes": direction.strip()} if direction.strip() else None)
-    document = compile_brief(brief, backend=backend, opts=ProfileOptions(name=backend_profile()), seed=seed,
-                             thinking_prose=effort == "max", thinking_planning=False)
+    notes, triggers = lora_notes(loras)
+    direction = direction.strip()
+    if notes:
+        # The director's notes reach both the planner and the writer. OpenH3-IR refuses more than 5000 characters of them,
+        # so the LoRA notes only get the room that the user's own direction leaves.
+        direction = f"{direction}\n\n{notes}".strip()[:max(5000, len(direction))]
+    with lora_registry(triggers) as chosen:
+        brief = Brief(intent=intent, assets=copy.deepcopy(refs), seconds=seconds, aspect=aspect, creativity=creativity, effort=effort, silent=no_music,
+                      shots=shots or None, constraints=list(constraints), dialogue=[DialogueLine(text=line) for line in spoken], loras=chosen,
+                      director_profile={"name": "Custom", "notes": direction} if direction else None)
+        document = compile_brief(brief, backend=backend, opts=ProfileOptions(name=backend_profile()), seed=seed,
+                                 thinking_prose=effort == "max", thinking_planning=False)
     question = document.provenance.get("clarification")
     if question:
         raise ValueError(f"OpenH3-IR needs a decision before it can write this brief: {question.get('question')}")
@@ -208,13 +309,13 @@ def ask_model(backend, ask: str, seed: int) -> str:
     backend.require_available()
     # Plain lines rather than JSON: smaller models often repeat a JSON schema back instead of just answering.
     try:
-        return backend.chat([{"role": "user", "content": ask}], thinking=False, temperature=0.4, seed=seed, max_tokens=8000).content
+        return backend.chat([{"role": "user", "content": ask}], thinking=True, temperature=0.4, seed=seed, max_tokens=8000).content
     except Exception as ex:
         print(f"[Swarm] OpenH3-IR could not plan the clips, continuing without it: {ex}")
         return ""
 
 
-def plan_clips(backend, prompt: str, count: int, seconds: float, seed: int):
+def plan_clips(backend, prompt: str, count: int, seconds: float, seed: int, notes: str = ""):
     """Asks the language model to describe what stays the same, and to divide one video idea into consecutive parts, one per clip.
     Returns (parts, scene, music)."""
     ask = (f"A single continuous video is generated as {count} consecutive clips of about {seconds:.0f} seconds each, without any camera cuts. "
@@ -222,15 +323,15 @@ def plan_clips(backend, prompt: str, count: int, seconds: float, seed: int):
            "what happens during that clip, starting where the part before it ends. Together they must tell the idea from start to end without repeating "
            "actions. Do not write timestamps, shot numbers, or camera jargon. "
            'Keep every @speaks("...") exactly as written, in exactly one part.\n'
-           f"Answer with only these lines, 'SCENE: ...', 'MUSIC: ...', then 'PART 1: ...' to 'PART {count}: ...', and nothing else.\n\nIdea:\n" + prompt)
+           f"Answer with only these lines, 'SCENE: ...', 'MUSIC: ...', then 'PART 1: ...' to 'PART {count}: ...', and nothing else.") + (f"\n\n{notes}" if notes else "") + f"\n\nIdea:\n{prompt}"
     parts, scene, music = parse_plan(ask_model(backend, ask, seed), count)
     return fit_parts(parts, count, prompt), scene, music
 
 
-def plan_shared(backend, prompt: str, sections, seed: int):
+def plan_shared(backend, prompt: str, sections, seed: int, notes: str = ""):
     """(scene, music) for clips whose prompts the user already wrote."""
     ask = (f"A single continuous video is generated clip by clip, without any camera cuts. {SHARED_ASK}\n"
-           "Answer with only those two lines, and nothing else.\n\nVideo:\n" + "\n".join(dict.fromkeys([prompt, *sections])))
+           "Answer with only those two lines, and nothing else.") + (f"\n\n{notes}" if notes else "") + "\n\nVideo:\n" + "\n".join(dict.fromkeys([prompt, *sections]))
     _, scene, music = parse_plan(ask_model(backend, ask, seed), 0)
     return scene, music
 
@@ -338,7 +439,7 @@ def with_music(brief: str, music: str) -> str:
 class SwarmOpenH3IRPrompt:
     @classmethod
     def INPUT_TYPES(s):
-        return {"required": {"prompt": ("STRING", {"multiline": True, "default": ""}), **common_inputs()}, "optional": swap_inputs()}
+        return {"required": {"prompt": ("STRING", {"multiline": True, "default": ""}), **common_inputs()}, "optional": optional_inputs()}
 
     CATEGORY = "SwarmUI/video"
     RETURN_TYPES = ("STRING",)
@@ -348,9 +449,9 @@ class SwarmOpenH3IRPrompt:
     OUTPUT_NODE = True
     DESCRIPTION = "Compiles a prompt and its references into a MiniMax H3 brief with OpenH3-IR, using a local language model only."
 
-    def compile(self, prompt, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets, gpu_swap=False):
+    def compile(self, prompt, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets, gpu_swap=False, loras="[]"):
         with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs, gpu_turn(gpu_swap, llm_url):
-            brief = compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction)
+            brief = compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction, loras=loras)
         return {"ui": {"swarm_openh3ir_prompt": [brief]}, "result": (brief,)}
 
 
@@ -367,7 +468,7 @@ class SwarmOpenH3IRClipPrompts:
             "count": ("INT", {"default": 2, "min": 1, "max": MAX_CLIPS}),
             "parts": ("STRING", {"default": "[]", "tooltip": "Optional ready-made prompt per clip, as a JSON list. Empty lets the language model split the prompt."}),
             "durations": ("STRING", {"default": "[]", "tooltip": "Optional length in seconds of each clip, as a JSON list. Empty uses 'seconds' for all."}),
-            **common_inputs()}, "optional": swap_inputs()}
+            **common_inputs()}, "optional": optional_inputs()}
 
     CATEGORY = "SwarmUI/video"
     RETURN_TYPES = ("STRING",) * MAX_CLIPS
@@ -375,20 +476,22 @@ class SwarmOpenH3IRClipPrompts:
     FUNCTION = "compile"
     OUTPUT_NODE = True
 
-    def compile(self, prompt, count, parts, durations, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets, gpu_swap=False):
+    def compile(self, prompt, count, parts, durations, seconds, aspect, creativity, effort, no_music, shots, seed, llm_url, llm_model, direction, assets, gpu_swap=False, loras="[]"):
         import comfy.model_management
         given = [str(part) for part in json.loads(parts or "[]") if str(part).strip()]
         lengths = [float(length) for length in json.loads(durations or "[]")]
         with local_backend(llm_url, llm_model) as backend, asset_refs(assets) as refs, gpu_turn(gpu_swap, llm_url):
             scene, music = "", ""
+            # The shared scene fixes the place, light and look for every clip, so it has to know about the LoRAs too.
+            notes = lora_notes(loras)[0]
             if given:
                 sections = [given[min(i, len(given) - 1)] for i in range(count)]
                 if count > 1:
-                    scene, music = plan_shared(backend, prompt, sections, seed)
+                    scene, music = plan_shared(backend, prompt, sections, seed, notes)
             elif count == 1:
                 sections = [prompt]
             else:
-                sections, scene, music = plan_clips(backend, prompt, count, seconds, seed)
+                sections, scene, music = plan_clips(backend, prompt, count, seconds, seed, notes)
             music = shared_music(music, prompt, creativity, no_music)
             print(f"[Swarm] OpenH3-IR shared scene: {scene}\n[Swarm] OpenH3-IR shared music: {music}")
             # One shot per clip unless asked otherwise, so a clip does not cut away from the motion it continues.
@@ -404,7 +507,7 @@ class SwarmOpenH3IRClipPrompts:
                 request, constraints = clip_request(section, scene, briefs[-1] if briefs else "", shots == 1 and count > 1)
                 key = (request, tuple(constraints), length)
                 if key not in done:
-                    brief = compile_brief_for(backend, request, refs, length, aspect, creativity, effort, no_music, shots, seed, direction, constraints)
+                    brief = compile_brief_for(backend, request, refs, length, aspect, creativity, effort, no_music, shots, seed, direction, constraints, loras)
                     done[key] = with_music(brief, music) if music else brief
                 briefs.append(done[key])
         shown = "\n\n".join(f"--- Clip {i + 1} ---\n{brief}" for i, brief in enumerate(briefs))
