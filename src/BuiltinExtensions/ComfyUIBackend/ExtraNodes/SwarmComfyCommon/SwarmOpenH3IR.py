@@ -122,6 +122,25 @@ def writes_brief(messages: list) -> bool:
     return system.get("role") == "system" and isinstance(content, str) and ("non_diegetic_music" in content or "H3 brief" in content)
 
 
+def plain_words(value) -> str:
+    """Text for an answer that should have been one phrase but came as an object or a list."""
+    if isinstance(value, dict):
+        value = list(value.values())
+    if isinstance(value, (list, tuple)):
+        return ", ".join(part for part in (plain_words(item) for item in value) if part)
+    return "" if value is None else str(value).strip()
+
+
+def plain_fields(answer, schema):
+    """Turns every field the schema calls a string, but the model answered with an object or a list, into text.
+    OpenH3-IR calls string methods on these, eg on a video's camera, so a clip whose answer came back structured failed with an error."""
+    if isinstance(answer, dict) and isinstance(schema, dict):
+        for name, spec in (schema.get("properties") or {}).items():
+            if isinstance(spec, dict) and spec.get("type") == "string" and isinstance(answer.get(name), (dict, list, tuple)):
+                answer[name] = plain_words(answer[name])
+    return answer
+
+
 @contextlib.contextmanager
 def local_backend(llm_url: str, llm_model: str):
     """An OpenH3-IR backend that can only talk to a language model on this machine."""
@@ -134,6 +153,9 @@ def local_backend(llm_url: str, llm_model: str):
         raise RuntimeError("OpenH3-IR is not installed. Use the 'Install OpenH3-IR' button under 'Advanced Video' with a MiniMax H3 model selected.") from ex
     config = Config(llm=LLMConfig(base_url=llm_url.strip().rstrip("/"), model=llm_model.strip(), timeout_s=600.0))
     class WritingBackend(Backend):
+        def json_call(self, messages, schema, **kwargs):
+            return plain_fields(super().json_call(messages, schema, **kwargs), schema)
+
         def chat(self, messages, **kwargs):
             if not writes_brief(messages):
                 return super().chat(messages, **kwargs)
