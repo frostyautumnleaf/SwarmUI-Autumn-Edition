@@ -132,12 +132,24 @@ def plain_words(value) -> str:
 
 
 def plain_fields(answer, schema):
-    """Turns every field the schema calls a string, but the model answered with an object or a list, into text.
-    OpenH3-IR calls string methods on these, eg on a video's camera, so a clip whose answer came back structured failed with an error."""
-    if isinstance(answer, dict) and isinstance(schema, dict):
+    """Makes an answer match its schema's text and list fields, at any depth, when the model answered with something else:
+    an object or a list for text, or a single text for a list. OpenH3-IR calls string methods on these,
+    eg on a video's camera or a subject's description, so a clip whose answer came back structured failed with an error."""
+    kind = schema.get("type") if isinstance(schema, dict) else None
+    if kind == "string":
+        return plain_words(answer) if isinstance(answer, (dict, list, tuple, int, float)) and not isinstance(answer, bool) else answer
+    if kind == "object" and isinstance(answer, str) and "descriptor" in (schema.get("properties") or {}):
+        # A subject written as just its description.
+        answer = {"kind": "object", "descriptor": answer, "attributes": [], "pose": []}
+    if kind == "object" and isinstance(answer, dict):
         for name, spec in (schema.get("properties") or {}).items():
-            if isinstance(spec, dict) and spec.get("type") == "string" and isinstance(answer.get(name), (dict, list, tuple)):
-                answer[name] = plain_words(answer[name])
+            if name in answer:
+                answer[name] = plain_fields(answer[name], spec)
+    elif kind == "array":
+        if isinstance(answer, str) or (isinstance(answer, dict) and answer):
+            answer = [answer] if isinstance(answer, str) else list(answer.values())
+        if isinstance(answer, list):
+            return [plain_fields(item, schema.get("items") or {}) for item in answer]
     return answer
 
 
