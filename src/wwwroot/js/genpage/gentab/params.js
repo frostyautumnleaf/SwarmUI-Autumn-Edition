@@ -105,18 +105,52 @@ let aspectRatios = [
     new AspectRatio("9:21", 320, 768)
 ];
 
-/** Sets the Aspect Ratio to Custom, and the resolution to match this exact aspect ratio at the current model's standard size (rounded to x32 pixels). */
-function useExactAspectRatio(imageWidth, imageHeight) {
+/** Finds the width and height, as multiples of the model's resolution precision with a pixel count within 'tolerance' (0.15 is 15%) of the model's standard, whose aspect ratio is closest to the given one.
+ * A tie goes to the pixel count closest to the standard. Returns null if no size fits. */
+function getClosestResolutionFor(aspect, tolerance) {
+    let precision = getResolutionPrecision();
+    let standardPixels = (currentModelHelper.curWidth || 512) * (currentModelHelper.curHeight || 512);
+    let best = null;
+    for (let height = precision; height <= 16384; height += precision) {
+        // The widths that keep the pixel count in range. For a height, the best width is one of the two multiples either side of the ideal, moved into that range.
+        let minWidth = Math.max(64, Math.ceil(standardPixels * (1 - tolerance) / height / precision) * precision);
+        let maxWidth = Math.min(16384, Math.floor(standardPixels * (1 + tolerance) / height / precision) * precision);
+        if (height < 64 || minWidth > maxWidth) {
+            continue;
+        }
+        for (let ideal of [Math.floor(height * aspect / precision) * precision, Math.ceil(height * aspect / precision) * precision]) {
+            let width = Math.min(maxWidth, Math.max(minWidth, ideal));
+            let pixels = width * height;
+            let error = Math.abs(Math.log(width / height / aspect));
+            let distance = Math.abs(Math.log(pixels / standardPixels));
+            if (!best || error < best.error - 1e-9 || (Math.abs(error - best.error) <= 1e-9 && distance < best.distance)) {
+                best = { width: width, height: height, error: error, distance: distance };
+            }
+        }
+    }
+    return best;
+}
+
+/** Sets the Aspect Ratio to Custom, and the resolution to the closest match to a video's aspect ratio that the model's resolution precision allows, at about the model's standard pixel count. */
+function useVideoAspectRatio(videoWidth, videoHeight) {
     let inputAspectRatio = getRequiredElementById('input_aspectratio');
     let inputWidth = getRequiredElementById('input_width');
     let inputHeight = getRequiredElementById('input_height');
+    let size = null;
+    // A very wide or tall video has no size close to the standard pixel count, so the range widens until one fits.
+    for (let tolerance of [0.15, 0.5, 3]) {
+        size = getClosestResolutionFor(videoWidth / videoHeight, tolerance);
+        if (size) {
+            break;
+        }
+    }
+    if (!size) {
+        return;
+    }
     inputAspectRatio.value = "Custom";
     triggerChangeFor(inputAspectRatio);
-    let ratio = imageWidth / imageHeight;
-    let width = Math.round(Math.sqrt(512 * 512 * ratio));
-    let height = Math.round(512 * 512 / width);
-    inputWidth.value = roundTo(width * (currentModelHelper.curWidth == 0 ? 512 : currentModelHelper.curWidth) / 512, 32);
-    inputHeight.value = roundTo(height * (currentModelHelper.curHeight == 0 ? 512 : currentModelHelper.curHeight) / 512, 32);
+    inputWidth.value = size.width;
+    inputHeight.value = size.height;
     triggerChangeFor(inputWidth);
     triggerChangeFor(inputHeight);
 }
@@ -139,15 +173,15 @@ function useVideoLength(seconds) {
     secondsInput.dispatchEvent(new Event('input'));
 }
 
-/** Gets the menu options that match the generation to an attached video: its length as the frame count, and its exact aspect ratio. */
+/** Gets the menu options that match the generation to an attached video: its length as the frame count, and its aspect ratio. */
 function getVideoMatchOptions(videoWidth, videoHeight, seconds) {
     return [
         {
             key: 'Use Frame Count And Aspect Ratio',
-            title: "Sets the frame count to this video's length (at the Video FPS), and sets the Aspect Ratio to Custom with a resolution that matches this video's aspect ratio at the model's standard size (rounded to x32 pixels)",
+            title: "Sets the frame count to this video's length (at the Video FPS), and sets the Aspect Ratio to Custom with the resolution closest to this video's aspect ratio that the model allows (multiples of its resolution step, near its standard pixel count)",
             action: () => {
                 // The aspect ratio goes first, as anything but 'Custom' recalculates the width and height.
-                useExactAspectRatio(videoWidth, videoHeight);
+                useVideoAspectRatio(videoWidth, videoHeight);
                 useVideoLength(seconds);
             }
         }
@@ -179,7 +213,17 @@ function getImageResolutionOptions(imageWidth, imageHeight) {
         {
             key: 'Use Exact Aspect Ratio',
             title: "Sets the Aspect Ratio to Custom, and resolution to a perfectly matched aspect ratio for this image (rounded to x32 pixels)",
-            action: () => useExactAspectRatio(imageWidth, imageHeight)
+            action: () => {
+                inputAspectRatio.value = "Custom";
+                triggerChangeFor(inputAspectRatio);
+                let ratio = imageWidth / imageHeight;
+                let width = Math.round(Math.sqrt(512 * 512 * ratio));
+                let height = Math.round(512 * 512 / width);
+                inputWidth.value = roundTo(width * (currentModelHelper.curWidth == 0 ? 512 : currentModelHelper.curWidth) / 512, 32);
+                inputHeight.value = roundTo(height * (currentModelHelper.curHeight == 0 ? 512 : currentModelHelper.curHeight) / 512, 32);
+                triggerChangeFor(inputWidth);
+                triggerChangeFor(inputHeight);
+            }
         },
         {
             key: 'Use Resolution',
