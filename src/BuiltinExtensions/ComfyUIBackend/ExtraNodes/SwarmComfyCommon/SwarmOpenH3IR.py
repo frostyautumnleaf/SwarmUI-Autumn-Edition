@@ -357,7 +357,12 @@ def lora_notes(loras: str):
         if trigger and len(trigger) <= MAX_TRIGGER_CHARS:
             line = f"- {name}: its trigger words are: {trigger} . Write them exactly like that, letter for letter, where the prompt describes what they stand for."
             if not trigger_problem(trigger):
-                triggers.append(trigger)
+                clash = trigger_clash(triggers + [trigger])
+                if clash:
+                    print(f"[Swarm] OpenH3-IR: the LoRA trigger {trigger!r} is not forced into the brief, because {clash}. The writer is told about it instead.")
+                    line = f"- {name}: it was trained on these tags, use only the ones that fit: {trigger}"
+                else:
+                    triggers.append(trigger)
         elif trigger:
             line = f"- {name}: it was trained on these tags, use only the ones that fit: {trigger[:MAX_LORA_TEXT_CHARS]}"
         else:
@@ -370,9 +375,77 @@ def lora_notes(loras: str):
     return "\n".join([head, *lines]), triggers
 
 
+# The trigger phrases of the compile in progress. OpenH3-IR renders them into the style sentence, where they have to keep their letters.
+ACTIVE_TRIGGERS = ()
+# OpenH3-IR's own style sentence function, kept when it is replaced.
+original_style_sentence = None
+
+
+def lower_first(text: str) -> str:
+    """Lowercases a leading capital, except in an acronym like 'CGI'."""
+    return text[0].lower() + text[1:] if text and text[0].isupper() and not text[:3].isupper() else text
+
+
+def style_sentence_with_triggers(original, phrase: str, triggers) -> str:
+    """OpenH3-IR's one-sentence style opening, with the LoRA trigger phrases kept as they were typed.
+    A trigger goes first in the style list, and OpenH3-IR then (1) lowercases its first letter and drops a closing 'style' from it, so a trigger like 'Ghibli' is
+    no longer in the brief and the LoRA does nothing, and (2) leaves the reference's own style, now second in the list, with its capital after 'with',
+    which its own validator rejects as a malformed opening."""
+    holders = {}
+    protected = phrase or ""
+    for trigger in sorted(set(triggers), key=len, reverse=True):
+        if trigger in protected:
+            holder = f"swarmtrigger{len(holders)}x"
+            protected = protected.replace(trigger, holder)
+            holders[holder] = trigger
+    if not holders:
+        return original(phrase)
+    head, comma, rest = protected.partition(",")
+    items = [lower_first(item.strip()) for item in rest.split(",") if item.strip()]
+    sentence = original(f"{head}, {', '.join(items)}" if items else head)
+    for holder, trigger in holders.items():
+        if re.search(r"\bstyles?$", trigger, re.I):
+            # The sentence adds 'style' after the first item itself.
+            sentence = sentence.replace(f"{holder} style", holder, 1)
+        sentence = sentence.replace(holder, trigger)
+    return sentence
+
+
+def install_style_sentence_fix():
+    """Has OpenH3-IR's style sentence keep LoRA triggers as typed, and lowercase the style that a trigger pushed to second place."""
+    try:
+        from h3ir import render
+    except ImportError:
+        return
+    global original_style_sentence
+    original = original_style_sentence = render.style_sentence
+
+    def style_sentence(phrase):
+        return style_sentence_with_triggers(original, phrase, ACTIVE_TRIGGERS) if ACTIVE_TRIGGERS else original(phrase)
+
+    render.style_sentence = style_sentence
+
+
+def trigger_clash(triggers):
+    """Why the last of these LoRA trigger phrases cannot go into the brief's style sentence, or None.
+    OpenH3-IR puts a trigger in that sentence as it is, and then rejects the whole brief if the sentence reads as malformed or the trigger reads as on-screen text."""
+    if original_style_sentence is None:
+        return None
+    from h3ir.validate import STYLE_OPENING_FAULTS, UNICODE_HAZARDS
+    if '"' in triggers[-1]:
+        return "a double quote reads as on-screen text"
+    hazard = next((char for char in triggers[-1] if char in UNICODE_HAZARDS), None)
+    if hazard:
+        return f"U+{ord(hazard):04X} changes how text is tokenized"
+    sentence = style_sentence_with_triggers(original_style_sentence, f"{' '.join(triggers)}, soft light", triggers)
+    fault = next((why for pattern, why in STYLE_OPENING_FAULTS if pattern.search(sentence)), None)
+    return f"it makes the style sentence malformed ({fault})" if fault else None
+
+
 @contextlib.contextmanager
 def lora_registry(triggers):
     """Lists the trigger phrases in OpenH3-IR's own LoRA registry for one compile, which makes it place them in the brief letter for letter."""
+    global ACTIVE_TRIGGERS
     if not triggers:
         yield []
         return
@@ -386,9 +459,11 @@ def lora_registry(triggers):
                 file.write(f'---\nid: swarm{index}\ntriggers:\n  - text: "{trigger}"\n---\n')
             chosen.append({"id": f"swarm{index}"})
         set_config(dataclasses.replace(config, paths=dataclasses.replace(config.paths, lora_dirs=(Path(folder),))))
+        ACTIVE_TRIGGERS = tuple(triggers)
         try:
             yield chosen
         finally:
+            ACTIVE_TRIGGERS = ()
             set_config(config)
 
 
@@ -407,7 +482,7 @@ def cite_views(brief: str, subjects: list) -> str:
 def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort, no_music, shots, seed, direction, constraints=(), loras="[]"):
     """Compiles one prompt into one H3 brief."""
     import copy
-    from h3ir.compile import compile_brief
+    from h3ir.compile import CompilerInvariantError, compile_brief
     from h3ir.models import Brief, DialogueLine
     from h3ir.plan import ProfileOptions
     spoken = SPEAKS.findall(prompt)
@@ -418,12 +493,22 @@ def compile_brief_for(backend, prompt, refs, seconds, aspect, creativity, effort
         # The director's notes reach both the planner and the writer. OpenH3-IR refuses more than 5000 characters of them,
         # so the LoRA notes only get the room that the user's own direction leaves.
         direction = f"{direction}\n\n{notes}".strip()[:max(5000, len(direction))]
-    with lora_registry(triggers) as chosen:
-        brief = Brief(intent=intent, assets=copy.deepcopy(refs), seconds=seconds, aspect=aspect, creativity=creativity, effort=effort, silent=no_music,
-                      shots=shots or None, constraints=list(constraints), dialogue=[DialogueLine(text=line) for line in spoken], loras=chosen,
-                      director_profile={"name": "Custom", "notes": direction} if direction else None)
-        document = compile_brief(brief, backend=backend, opts=ProfileOptions(name=backend_profile()), seed=seed,
+    def compile_with(forced):
+        with lora_registry(forced) as chosen:
+            brief = Brief(intent=intent, assets=copy.deepcopy(refs), seconds=seconds, aspect=aspect, creativity=creativity, effort=effort, silent=no_music,
+                          shots=shots or None, constraints=list(constraints), dialogue=[DialogueLine(text=line) for line in spoken], loras=chosen,
+                          director_profile={"name": "Custom", "notes": direction} if direction else None)
+            return compile_brief(brief, backend=backend, opts=ProfileOptions(name=backend_profile()), seed=seed,
                                  thinking_prose=effort == "max", thinking_planning=False)
+
+    try:
+        document = compile_with(triggers)
+    except CompilerInvariantError as ex:
+        if not triggers:
+            raise
+        # Whatever it is about the triggers that OpenH3-IR's own checks reject, the LoRA is still loaded in the video model, so the video is better made than refused.
+        print(f"[Swarm] OpenH3-IR could not write a brief with the LoRA trigger(s) {triggers!r} in it ({ex}). Compiling again without forcing them in.")
+        document = compile_with([])
     question = document.provenance.get("clarification")
     if question:
         raise ValueError(f"OpenH3-IR needs a decision before it can write this brief: {question.get('question')}")
@@ -661,6 +746,7 @@ class SwarmOpenH3IRClipPrompts:
 
 install_guard()
 install_card_repair()
+install_style_sentence_fix()
 try:
     from server import PromptServer
     PromptServer.instance.add_on_prompt_handler(scrub_remote_compile)
