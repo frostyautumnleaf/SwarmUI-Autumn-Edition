@@ -85,7 +85,9 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
         // Example: ["ComfyUI-TeaCache"] = "b3429ef3dea426d2f167e348b44cd2f5a3674e7d"
         // OpenH3-IR is pinned to the reviewed commit, so that unreviewed code is never pulled in automatically.
         ["ComfyUI-OpenH3-IR"] = "8660988b033d427f346e72fdbcf2d45ede48edbe",
-        ["ComfyUI_MiniMax_H3_Extender"] = "c7f0f4ba69466d121ce3c87ed751b734eccfba85"
+        ["ComfyUI_MiniMax_H3_Extender"] = "c7f0f4ba69466d121ce3c87ed751b734eccfba85",
+        // The MiniMax H3 Guide is pinned the same way, to the reviewed commit.
+        ["ComfyUI-MiniMax-H3-Guide"] = "054ccb822864aac57f98c87e66fb13d2e5aa3b7a"
     };
 
     /// <summary>Node folders whose python requirements are replaced by an exact pinned package, instead of the repo's own 'requirements.txt'.</summary>

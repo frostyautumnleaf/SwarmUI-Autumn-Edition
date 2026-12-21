@@ -72,6 +72,7 @@ public class ComfyUIBackendExtension : Extension
         ["TeaCacheForImgGen"] = "teacache_oldvers",
         ["H3MemoryOptimization"] = "h3_optimizations",
         ["OpenH3IRCompile"] = "openh3ir",
+        ["MiniMaxH3PlanV2PromptMerge"] = "h3guide",
         ["MiniMaxH3Extender"] = "h3_extender",
         ["OverrideCLIPDevice"] = "set_clip_device"
     };
@@ -154,6 +155,11 @@ public class ComfyUIBackendExtension : Extension
         {
             FeaturesSupported.UnionWith(["openh3ir"]);
             FeaturesDiscardIfNotFound.UnionWith(["openh3ir"]);
+        }
+        if (Directory.Exists($"{FilePath}DLNodes/ComfyUI-MiniMax-H3-Guide"))
+        {
+            FeaturesSupported.UnionWith(["h3guide"]);
+            FeaturesDiscardIfNotFound.UnionWith(["h3guide"]);
         }
         if (Directory.Exists($"{FilePath}DLNodes/H3-Optimizations"))
         {
@@ -752,6 +758,24 @@ public class ComfyUIBackendExtension : Extension
     /// <summary>Integer parameters for OpenH3-IR.</summary>
     public static T2IRegisteredParam<int> OpenH3IRShots, OpenH3IRSeed, OpenH3IRMinImageTokens, OpenH3IRMaxImageTokens;
 
+    /// <summary>Group for the MiniMax H3 Guide prompt compiler (MiniMax H3 only), the alternative to OpenH3-IR.</summary>
+    public static T2IParamGroup GroupH3Guide;
+
+    /// <summary>String parameters for the MiniMax H3 Guide. 'H3GuideStyle' is always sent when the group is enabled, so its presence marks the group as on.</summary>
+    public static T2IRegisteredParam<string> H3GuideStyle, H3GuideSoundscape, H3GuideMusic, H3GuidePromptStyle, H3GuideImageRole, H3GuideReplaces, H3GuideReplacePolicy, H3GuideVideoRole, H3GuideAudioRole, H3GuideNames, H3GuideLanguage, H3GuideCamera, H3GuideEnhanceMode, H3GuideSampling;
+
+    /// <summary>Whether the MiniMax H3 Guide's enhancer writes more detail into the prompt, and whether it may look at the attached pictures and videos or think first.</summary>
+    public static T2IRegisteredParam<bool> H3GuideEnhance, H3GuideAnalyse, H3GuideThinking;
+
+    /// <summary>The generation tail file (layers 50-63), for enhancing with the H3 text encoder that only holds layers 0-49.</summary>
+    public static T2IRegisteredParam<T2IModel> H3GuideTail;
+
+    /// <summary>Numeric parameters for the MiniMax H3 Guide's enhancer.</summary>
+    public static T2IRegisteredParam<int> H3GuideMaxTokens, H3GuideSeed;
+
+    /// <summary>The sampling temperature of the MiniMax H3 Guide's enhancer.</summary>
+    public static T2IRegisteredParam<double> H3GuideTemperature;
+
     /// <summary>Parameters for the H3-Optimizations nodes. 'H3MemoryOptimization' and 'H3SparseAttention' are always sent when the group is enabled, so their presence marks the group as on.</summary>
     public static T2IRegisteredParam<bool> H3MemoryOptimization, H3SparseAttention, H3SparseDenserEarly;
 
@@ -1081,6 +1105,81 @@ public class ComfyUIBackendExtension : Extension
             ));
         OpenH3IRDirection = T2IParamTypes.Register<string>(new("OpenH3 IR Direction", "Optional standing direction for camera, lighting, pacing, performance, sound and music, in your own words.",
             "", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 11, IsAdvanced: true, Toggleable: true, DoNotPreview: true
+            ));
+        // ================================================ MiniMax H3 Guide ================================================
+        GroupH3Guide = new T2IParamGroup("MiniMax H3 Guide", Toggles: true, Open: false, OrderPriority: 39.5, Parent: T2IParamTypes.GroupAdvancedVideo,
+            Description: "An alternative to OpenH3 IR: compiles your prompt and attached references into the structured prompt MiniMax H3 is built to read, with the <a target=\"_blank\" href=\"https://github.com/ethanfel/ComfyUI-MiniMax-H3-Guide\">MiniMax H3 Guide</a>'s own Plan v2 compiler. It needs no language model, and the same references are used. Only one of the two can be enabled.\n"
+            + "Optionally, the video model's own text encoder can then write more detail into the prompt ('MiniMax H3 Guide Enhance'). The 50 layer H3 text encoder needs a generation tail file (layers 50-63) for that, which is loaded only while it writes.\n"
+            + "Start a new shot with a line of '---', optionally followed by the second it starts at, eg '--- 3.5'. A line for someone to say word for word is written @speaks(\"...\").");
+        string guideFlags = "h3guide,minimax_h3";
+        H3GuideStyle = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Style", "The visual style of the whole video, in the Guide's words, eg 'cinematic, live-action' or 'hand-drawn 2D animation'.\nLoRA trigger phrases are put in front of it.",
+            "cinematic, live-action", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 1, DoNotPreview: true
+            ));
+        H3GuideImageRole = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Image Role", "What your attached prompt images are for.\nWith 'Replaces someone in the video', attach a picture of the newcomer, and a video with the role 'Video to edit'.\nWith no other attachment, the Init Image is the exact first frame, and the Video End Image the exact last frame.",
+            "subject", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 2, DoNotPreview: true, GetValues: (_) => ["subject///Who or what appears", "object///An object, prop or clothing", "scene///The place", "style///A style to copy", "pose///A pose, expression or action", "replacement_subject///Replaces someone in the video"]
+            ));
+        H3GuideReplaces = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Replaces", "Who or what in the attached video your picture takes over from, in your own words, eg 'the man in the red jacket'.",
+            "", IgnoreIf: "", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 3, DependNonDefault: H3GuideImageRole.Type.ID, DoNotPreview: true
+            ));
+        H3GuideReplacePolicy = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Replacement", "How much of the person in the video the newcomer replaces.\nThe person's performance and the surroundings are always kept.",
+            "identity", IgnoreIf: "identity", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 3.5, DependNonDefault: H3GuideImageRole.Type.ID, DoNotPreview: true,
+            GetValues: (_) => ["identity///Identity only, keep their body and clothes", "identity_body///Identity and body, keep their clothes", "complete///Everything, clothes included"]
+            ));
+        H3GuideVideoRole = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Video Role", "What your attached prompt videos are for.\nA motion to copy is given to the first picture with the role 'Who or what appears'.",
+            "edit_source", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 4, DoNotPreview: true,
+            GetValues: (_) => ["edit_source///Video to edit", "continue///Video to carry on from", "subject///Who appears in it", "scene///The place in it", "motion///Motion or action to copy", "camera///Camera, cuts or rhythm to copy"]
+            ));
+        H3GuideAudioRole = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Audio Role", "What your attached prompt audio is for.\nA voice needs a picture with the role 'Who or what appears', and a line for it to say, written @speaks(\"...\") in the prompt.",
+            "bgm", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 5, DoNotPreview: true,
+            GetValues: (_) => ["bgm///Background music style", "beat///Beat or rhythm", "sfx///Sound effect texture", "voice///Voice to match", "inspiration///Broad inspiration", "copy///Copy the whole sound"]
+            ));
+        H3GuideNames = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Reference Names", "Optional short names for the attached pictures, then videos, then audio, separated by commas, eg 'the woman, a red car'.\nThe compiled prompt calls each reference by its name. Unnamed ones are called 'subject 1' and so on.",
+            "", IgnoreIf: "", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 6, DoNotPreview: true
+            ));
+        H3GuideCamera = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Camera", "Optional camera direction for the first shot, eg 'slow dolly back'.",
+            "", IgnoreIf: "", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 7, IsAdvanced: true, DoNotPreview: true
+            ));
+        H3GuideSoundscape = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Soundscape", "Optional description of the ambient and physical sound of the whole video. Empty lets the Guide write a neutral one.",
+            "", IgnoreIf: "", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 8, IsAdvanced: true, DoNotPreview: true
+            ));
+        H3GuideMusic = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Music", "The background music only the audience hears, in a sentence or two about instruments, speed and rhythm. 'N/A' means no music.",
+            "N/A", IgnoreIf: "N/A", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 9, IsAdvanced: true, DoNotPreview: true
+            ));
+        H3GuidePromptStyle = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Prompt Style", "How much structure the compiled prompt has. The compact one uses fewer tokens.",
+            "Full structured prompt", IgnoreIf: "Full structured prompt", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 10, IsAdvanced: true, DoNotPreview: true,
+            GetValues: (_) => ["Full structured prompt", "Compact low-token prompt"]
+            ));
+        H3GuideLanguage = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Language", "The language of the lines written with @speaks(\"...\"), as a word, eg English or Japanese.",
+            "English", IgnoreIf: "English", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 11, IsAdvanced: true, DoNotPreview: true
+            ));
+        H3GuideEnhance = T2IParamTypes.Register<bool>(new("MiniMax H3 Guide Enhance", "If enabled, the video model's own Qwen3-VL text encoder writes more detail into the compiled prompt, which the Guide then checks: references, roles, labels, timing and dialogue always stay as compiled.\nIf its output is unusable, the compiled prompt is used as it is.\nThe 50 layer H3 text encoder cannot write text by itself, so it also needs 'MiniMax H3 Guide Tail'.",
+            "false", IgnoreIf: "false", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 20, DoNotPreview: true
+            ));
+        H3GuideTail = T2IParamTypes.Register<T2IModel>(new("MiniMax H3 Guide Tail", "The generation tail file of the H3 text encoder: layers 50-63, the final norm and the language head, eg 'qwen3vl_32b_minimax_h3_generation_tail_50_63_int8_convrot.safetensors' from Hugging Face's 'ethanfel/Qwen3-VL-32B-Ultra-Heretic-MiniMax-H3-ComfyUI-INT8-ConvRot'.\nPut it in the Models/clip folder (eg in a 'MiniMax-H3' subfolder) and refresh. It is loaded only while the prompt is enhanced, reuses layers 0-49 of the H3 text encoder, and is unloaded again.\nLeave it off if the text encoder is a complete Qwen3-VL model that can write text.",
+            "", IgnoreIf: "", FeatureFlag: guideFlags, Group: GroupH3Guide, Subtype: "Clip", Permission: Permissions.ParamVideo, Toggleable: true, OrderPriority: 21, DoNotPreview: true, ChangeWeight: 7
+            ));
+        H3GuideEnhanceMode = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Enhance Mode", "'Intent-locked' keeps your words and only adds compatible details. 'Creative' may rewrite the prose, still with every label, role, time and line of dialogue locked.",
+            "Intent-locked expansion", IgnoreIf: "Intent-locked expansion", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 22, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true,
+            GetValues: (_) => ["Intent-locked expansion", "Creative expansion"]
+            ));
+        H3GuideAnalyse = T2IParamTypes.Register<bool>(new("MiniMax H3 Guide Look At References", "If enabled, the enhancer also looks at the attached pictures and sampled video frames, not only at their names and roles. Slower.",
+            "false", IgnoreIf: "false", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 23, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true
+            ));
+        H3GuideThinking = T2IParamTypes.Register<bool>(new("MiniMax H3 Guide Thinking", "If enabled, the enhancer reasons before it answers. It can help with complicated references, and costs more time.",
+            "false", IgnoreIf: "false", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 24, IsAdvanced: true, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true
+            ));
+        H3GuideMaxTokens = T2IParamTypes.Register<int>(new("MiniMax H3 Guide Max Tokens", "The most tokens the enhancer may write.",
+            "1200", IgnoreIf: "1200", Min: 128, Max: 4096, FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 25, IsAdvanced: true, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true
+            ));
+        H3GuideSampling = T2IParamTypes.Register<string>(new("MiniMax H3 Guide Sampling", "'sample' varies with the seed. 'deterministic' always writes the same.",
+            "sample", IgnoreIf: "sample", FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 26, IsAdvanced: true, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true,
+            GetValues: (_) => ["sample", "deterministic"]
+            ));
+        H3GuideTemperature = T2IParamTypes.Register<double>(new("MiniMax H3 Guide Temperature", "How adventurous the enhancer's wording is.",
+            "0.65", IgnoreIf: "0.65", Min: 0.01, Max: 2, Step: 0.01, FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 27, IsAdvanced: true, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true
+            ));
+        H3GuideSeed = T2IParamTypes.Register<int>(new("MiniMax H3 Guide Seed", "Changes how the enhancer writes, not the sampler seed.",
+            "0", IgnoreIf: "0", Min: 0, Max: int.MaxValue, FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 28, IsAdvanced: true, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true
             ));
         // ================================================ H3 Optimizations ================================================
         GroupH3Optimizations = new T2IParamGroup("H3 Optimizations", Toggles: true, Open: false, OrderPriority: 40, Parent: T2IParamTypes.GroupAdvancedVideo,

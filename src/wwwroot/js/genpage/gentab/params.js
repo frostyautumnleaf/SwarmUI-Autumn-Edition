@@ -487,6 +487,15 @@ function doToggleGroup(id) {
         setCookie(`group_toggle_${groupId}`, elem.checked ? 'yes' : 'no', getParamMemoryDays());
     }
     doGroupOpenUpdate(group, parent, group.style.display != 'none');
+    if (elem.checked && (groupId == 'openhir' || groupId == 'minimaxhguide')) {
+        // OpenH3 IR and the MiniMax H3 Guide are alternatives to each other, so turning one on turns the other off.
+        let otherGroupId = groupId == 'openhir' ? 'minimaxhguide' : 'openhir';
+        let otherToggle = document.getElementById(`input_group_content_${otherGroupId}_toggle`);
+        if (otherToggle && otherToggle.checked) {
+            otherToggle.checked = false;
+            doToggleGroup(`input_group_content_${otherGroupId}`);
+        }
+    }
     if (groupId == 'openhir') {
         // Other groups have options that are only shown while this one is on.
         hideUnsupportableParams();
@@ -1085,6 +1094,11 @@ function genInputs(delay_final = false) {
             irInstallDiv.style.display = currentBackendFeatureSet.includes('minimax_h3') ? '' : 'none';
             advancedVideoGroup.append(irInstallDiv);
         }
+        if (advancedVideoGroup && !currentBackendFeatureSet.includes('h3guide')) {
+            let guideInstallDiv = createDiv(`video_install_h3guide`, 'keep_group_visible', `<button class="basic-button" title="Installs the MiniMax H3 Guide, a prompt compiler for MiniMax H3 that is an alternative to OpenH3-IR" onclick="installFeatureById('h3guide', 'video_install_h3guide')">Install MiniMax H3 Guide</button>`);
+            guideInstallDiv.style.display = currentBackendFeatureSet.includes('minimax_h3') ? '' : 'none';
+            advancedVideoGroup.append(guideInstallDiv);
+        }
         if (advancedVideoGroup && !currentBackendFeatureSet.includes('h3_optimizations')) {
             // Only shown while a MiniMax H3 model is selected, see the 'minimax_h3' flag in reviseBackendFeatureSet and the visibility handling in hideUnsupportableParams.
             let h3InstallDiv = createDiv(`video_install_h3_optimizations`, 'keep_group_visible', `<button class="basic-button" title="Installs the H3-Optimizations ComfyUI nodes (memory and sparse attention optimizations for MiniMax H3)" onclick="installFeatureById('h3_optimizations', 'video_install_h3_optimizations')">Install H3 Optimizations</button>`);
@@ -1569,6 +1583,15 @@ function hideUnsupportableParams() {
             openH3IRInstallButton.style.display = currentBackendFeatureSet.includes('minimax_h3') ? '' : 'none';
         }
     }
+    let h3GuideInstallButton = document.getElementById('video_install_h3guide');
+    if (h3GuideInstallButton) {
+        if (currentBackendFeatureSet.includes('h3guide')) {
+            h3GuideInstallButton.remove();
+        }
+        else {
+            h3GuideInstallButton.style.display = currentBackendFeatureSet.includes('minimax_h3') ? '' : 'none';
+        }
+    }
     let h3OptimizationsInstallButton = document.getElementById('video_install_h3_optimizations');
     if (h3OptimizationsInstallButton) {
         if (currentBackendFeatureSet.includes('h3_optimizations')) {
@@ -1626,6 +1649,10 @@ function hideUnsupportableParams() {
             }
             // 'OpenH3 IR Replaces' only means something for a picture that takes someone's place.
             if (param.id == 'openhirreplaces' && document.getElementById('input_openhirimagerole')?.value != 'replacement_subject') {
+                show = false;
+            }
+            // The same for 'MiniMax H3 Guide Replaces' and 'MiniMax H3 Guide Replacement'.
+            if ((param.id == 'minimaxhguidereplaces' || param.id == 'minimaxhguidereplacement') && document.getElementById('input_minimaxhguideimagerole')?.value != 'replacement_subject') {
                 show = false;
             }
             if (param.depend_non_default) {

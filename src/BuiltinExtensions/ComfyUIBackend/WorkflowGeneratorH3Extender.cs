@@ -50,6 +50,10 @@ public partial class WorkflowGenerator
     /// <summary>Generates the whole video through the H3 Extender and saves it.</summary>
     public void CreateH3ExtendedVideo()
     {
+        if (Features.Contains("h3guide") && UserInput.TryGet(ComfyUIBackendExtension.H3GuideStyle, out string _))
+        {
+            throw new SwarmUserErrorException("The 'MiniMax H3 Guide' group cannot be used with the H3 Extender yet. Disable one of them, or use 'OpenH3 IR' with the Extender.");
+        }
         int context = int.Parse(UserInput.Get(ComfyUIBackendExtension.H3ExtenderContextFrames, "22"));
         double clipSeconds = UserInput.Get(ComfyUIBackendExtension.H3ExtenderClipLength, 10);
         List<double> durations = H3ExtenderPlanClips(UserInput.Get(ComfyUIBackendExtension.H3ExtenderLength, 30), clipSeconds, context);

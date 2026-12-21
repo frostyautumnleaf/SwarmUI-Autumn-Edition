@@ -2694,6 +2694,132 @@ public partial class WorkflowGenerator
         return notes;
     }
 
+    /// <summary>True if the MiniMax H3 Guide group is enabled and usable for the current model. Throws if OpenH3 IR is enabled as well, as the two are alternatives.</summary>
+    public bool UsesH3Guide()
+    {
+        if (!IsMiniMaxH3() || !Features.Contains("h3guide") || RestrictCustomNodes || !UserInput.TryGet(ComfyUIBackendExtension.H3GuideStyle, out string _))
+        {
+            return false;
+        }
+        if (Features.Contains("openh3ir") && UserInput.TryGet(ComfyUIBackendExtension.OpenH3IRCreativity, out string _))
+        {
+            throw new SwarmUserErrorException("The 'OpenH3 IR' and 'MiniMax H3 Guide' groups are alternatives to each other. Disable one of them.");
+        }
+        if (UsesH3Extender())
+        {
+            throw new SwarmUserErrorException("The 'MiniMax H3 Guide' group cannot be used with the H3 Extender yet. Disable one of them, or use 'OpenH3 IR' with the Extender.");
+        }
+        return true;
+    }
+
+    /// <summary>If the MiniMax H3 Guide group is enabled, creates the node that compiles the prompt (with its references, which are given as links) into an H3 prompt, and returns a link to it. Otherwise returns the prompt text unchanged.</summary>
+    public JToken CreateH3GuidePrompt(string prompt, JArray clip, JObject refLinks)
+    {
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            return prompt;
+        }
+        int frames = MiniMaxH3AlignFrames(MainVideoFrames(124));
+        if (frames < 107 || frames > 362)
+        {
+            throw new SwarmUserErrorException($"The 'MiniMax H3 Guide' group works with 107 to 362 frames (4.5 to 15 seconds), but this video has {frames}. Change the frame count, or disable the group.");
+        }
+        string trackerId = $"__h3guide____{frames}__{clip?[0]}_{clip?[1]}__{prompt}";
+        if (NodeHelpers.TryGetValue(trackerId, out string existing))
+        {
+            return new JArray() { existing, 0 };
+        }
+        JObject links = new(refLinks);
+        string[] names = UserInput.Get(ComfyUIBackendExtension.H3GuideNames, "").Split(',', StringSplitOptions.TrimEntries);
+        int nameIndex = 0;
+        string nextName()
+        {
+            string name = nameIndex < names.Length ? names[nameIndex] : "";
+            nameIndex++;
+            return name;
+        }
+        JArray assets = [];
+        void addAsset(string kind, string role)
+        {
+            assets.Add(new JObject() { ["kind"] = kind, ["role"] = role, ["name"] = nextName() });
+        }
+        int imageCount = links.Properties().Count(p => p.Name.StartsWith("ref_image_"));
+        int videoCount = links.Properties().Count(p => p.Name.StartsWith("ref_video_"));
+        int audioCount = links.Properties().Count(p => p.Name.StartsWith("ref_audio_"));
+        string imageRole = UserInput.Get(ComfyUIBackendExtension.H3GuideImageRole, "subject");
+        for (int i = 0; i < imageCount; i++)
+        {
+            addAsset("image", imageRole);
+        }
+        for (int i = 0; i < videoCount; i++)
+        {
+            // Replacing someone only makes sense in a clip being edited, so the first video is that clip.
+            addAsset("video", imageRole == "replacement_subject" && imageCount > 0 && i == 0 ? "edit_source" : UserInput.Get(ComfyUIBackendExtension.H3GuideVideoRole, "edit_source"));
+        }
+        for (int i = 0; i < audioCount; i++)
+        {
+            addAsset("audio", UserInput.Get(ComfyUIBackendExtension.H3GuideAudioRole, "bgm"));
+        }
+        if (assets.Count == 0)
+        {
+            // First/last frames and free references are separate H3 modes, so frames only count when nothing else is attached.
+            int frameIndex = 0;
+            if (UserInput.TryGet(T2IParamTypes.InitImage, out Image first))
+            {
+                links[$"ref_image_{frameIndex++}"] = LoadImage(first, "${initimage}", false).Path;
+                assets.Add(new JObject() { ["kind"] = "image", ["role"] = "first_frame", ["name"] = "" });
+            }
+            if (UserInput.TryGet(T2IParamTypes.VideoEndImage, out Image last))
+            {
+                links[$"ref_image_{frameIndex++}"] = LoadImage(last, "${videoendframe}", false).Path;
+                assets.Add(new JObject() { ["kind"] = "image", ["role"] = "last_frame", ["name"] = "" });
+            }
+        }
+        JObject inputs = new()
+        {
+            ["prompt"] = prompt,
+            ["frames"] = frames,
+            ["visual_style"] = UserInput.Get(ComfyUIBackendExtension.H3GuideStyle, "cinematic, live-action"),
+            ["soundscape"] = UserInput.Get(ComfyUIBackendExtension.H3GuideSoundscape, ""),
+            ["music"] = UserInput.Get(ComfyUIBackendExtension.H3GuideMusic, "N/A"),
+            ["prompt_style"] = UserInput.Get(ComfyUIBackendExtension.H3GuidePromptStyle, "Full structured prompt"),
+            ["assets"] = assets.ToString(Newtonsoft.Json.Formatting.None),
+            ["replaces"] = UserInput.Get(ComfyUIBackendExtension.H3GuideReplaces, ""),
+            ["replace_policy"] = UserInput.Get(ComfyUIBackendExtension.H3GuideReplacePolicy, "identity"),
+            ["language"] = UserInput.Get(ComfyUIBackendExtension.H3GuideLanguage, "English"),
+            ["camera"] = UserInput.Get(ComfyUIBackendExtension.H3GuideCamera, ""),
+            ["enhance"] = UserInput.Get(ComfyUIBackendExtension.H3GuideEnhance, false),
+            ["enhancement_mode"] = UserInput.Get(ComfyUIBackendExtension.H3GuideEnhanceMode, "Intent-locked expansion"),
+            ["thinking"] = UserInput.Get(ComfyUIBackendExtension.H3GuideThinking, false),
+            ["visual_analysis"] = UserInput.Get(ComfyUIBackendExtension.H3GuideAnalyse, false),
+            ["max_new_tokens"] = UserInput.Get(ComfyUIBackendExtension.H3GuideMaxTokens, 1200),
+            ["sampling"] = UserInput.Get(ComfyUIBackendExtension.H3GuideSampling, "sample"),
+            ["temperature"] = UserInput.Get(ComfyUIBackendExtension.H3GuideTemperature, 0.65),
+            ["seed"] = UserInput.Get(ComfyUIBackendExtension.H3GuideSeed, 0)
+        };
+        foreach (JProperty link in links.Properties())
+        {
+            inputs[link.Name] = link.Value;
+        }
+        if (UserInput.Get(ComfyUIBackendExtension.H3GuideEnhance, false))
+        {
+            inputs["clip"] = clip;
+            if (UserInput.TryGet(ComfyUIBackendExtension.H3GuideTail, out T2IModel tail))
+            {
+                inputs["clip_tail"] = tail.Name;
+            }
+        }
+        // The LoRA notes are the same ones that OpenH3 IR's writer gets.
+        JArray loras = CreateOpenH3IRLoraNotes();
+        if (loras.Count > 0)
+        {
+            inputs["loras"] = loras.ToString(Newtonsoft.Json.Formatting.None);
+        }
+        string node = CreateNode("SwarmMiniMaxH3GuidePrompt", inputs);
+        NodeHelpers[trackerId] = node;
+        return new JArray() { node, 0 };
+    }
+
     public JArray CreateConditioningDirect(string prompt, JArray clip, T2IModel model, bool isPositive, string id = null, JArray attachImages = null, int steps = -1)
     {
         int width = UserInput.GetImageWidth();
@@ -2728,6 +2854,8 @@ public partial class WorkflowGenerator
             defaultGuidance = 1;
         }
         JArray minimaxRefs = null;
+        // The same picture, video and audio links also go to the MiniMax H3 Guide, when that is enabled instead of OpenH3-IR.
+        JObject guideRefs = [];
         if (isPositive && IsMiniMaxH3Image())
         {
             JObject refData = new()
@@ -2772,6 +2900,7 @@ public partial class WorkflowGenerator
                 }
                 hasAny = true;
                 refData[$"ref_images.ref_image_{i}"] = img;
+                guideRefs[$"ref_image_{i}"] = img;
             }
             if (UserInput.TryGet(T2IParamTypes.PromptAudios, out List<AudioFile> audio))
             {
@@ -2780,6 +2909,7 @@ public partial class WorkflowGenerator
                     hasAny = true;
                     string audioNode = CreateAudioLoadNode(audio[i], "${promptaudios." + i + "}");
                     refData[$"ref_audios.ref_audio_{i}"] = NodePath(audioNode, 0);
+                    guideRefs[$"ref_audio_{i}"] = NodePath(audioNode, 0);
                 }
             }
             // TODO: Handle videos with embedded audio properly
@@ -2800,6 +2930,7 @@ public partial class WorkflowGenerator
                     videoNode = videoNode.WithPath([resampleNode, 0]);
                     videoNode.FPS = fps;
                     refData[$"ref_videos.ref_video_{i}"] = videoNode.Path;
+                    guideRefs[$"ref_video_{i}"] = videoNode.Path;
                 }
             }
             if (hasAny)
@@ -2808,8 +2939,12 @@ public partial class WorkflowGenerator
             }
         }
         bool wantsSwarmCustom = Features.Contains("variation_seed") && (needsAdvancedEncode || (UserInput.TryGet(T2IParamTypes.FluxGuidanceScale, out _) && HasFluxGuidance()) || IsHunyuanVideoSkyreels() || attachImages is not null || minimaxRefs is not null);
-        // With OpenH3-IR enabled, the text handed to the H3 encoder is a link to the compiled brief instead of the typed prompt.
-        JToken promptInput = isPositive && IsMiniMaxH3() ? CreateOpenH3IRPrompt(prompt) : prompt;
+        // With OpenH3-IR or the MiniMax H3 Guide enabled, the text handed to the H3 encoder is a link to the compiled brief instead of the typed prompt.
+        JToken promptInput = prompt;
+        if (isPositive && IsMiniMaxH3())
+        {
+            promptInput = UsesH3Guide() ? CreateH3GuidePrompt(prompt, clip, guideRefs) : CreateOpenH3IRPrompt(prompt);
+        }
         JArray qwenImage;
         if (IsAceStep15())
         {
