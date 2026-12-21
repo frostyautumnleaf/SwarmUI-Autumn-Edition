@@ -205,6 +205,31 @@
                 <div class="install_hint">Requires registering an account to use the UI, heavily restricts access.</div>
             </div>
         </fieldset>
+        <input type="hidden" id="installer_local_user" value="@SessionHandler.LocalUserID" />
+        <div id="installer_lan_password_block" style="display: none;">
+            <br>
+            <div class="install_q_head">Protect SwarmUI with a password?</div>
+            <div class="install_hint">With LAN access on, anyone on your network can reach SwarmUI. A password keeps them out of it.</div>
+            <br>
+            <fieldset class="form-group" id="installer_lan_password_switch_field">
+                <div class="form-check form-switch">
+                    <input class="form-check-input" type="checkbox" id="installer_lan_password_enable" checked="">
+                    <label class="form-check-label" for="installer_lan_password_enable">Require a password to open SwarmUI</label>
+                    <div class="install_hint">Everyone has to log in before they can use SwarmUI, including you on this PC (once per browser). You log in as the user <b>@SessionHandler.LocalUserID</b>, which is the full administrator account.
+                        <br>Turn this off only on a network you fully trust, or if another SwarmUI needs to connect to this one as a backend (see the <a target="_blank" href="https://github.com/mcmonkeyprojects/SwarmUI/blob/master/docs/Using%20More%20GPUs.md">Using More GPUs doc</a>), as that connection cannot log in yet.
+                    </div>
+                </div>
+            </fieldset>
+            <div id="installer_lan_password_fields" class="installer-password-fields">
+                <label class="installer-password-label" for="installer_lan_password">Password</label>
+                <input type="password" id="installer_lan_password" class="installer-password-input" placeholder="At least 8 characters" autocomplete="new-password" maxlength="200" spellcheck="false" />
+                <label class="installer-password-label" for="installer_lan_password_confirm">Confirm password</label>
+                <input type="password" id="installer_lan_password_confirm" class="installer-password-input" placeholder="Type it again" autocomplete="new-password" maxlength="200" spellcheck="false" />
+                <div class="installer-password-status" id="installer_lan_password_status"></div>
+                <div class="install_hint">There is no 'forgot password' button, so pick one you will remember. If you ever get locked out, close SwarmUI, set <code>AuthorizationRequired</code> to <code>false</code> in <code>Data/Settings.fds</code>, and start it again.</div>
+            </div>
+            <div class="installer-password-warn" id="installer_lan_password_warn" style="display: none;">Without a password, anyone who can reach this PC on your network can use SwarmUI, and your GPU, without logging in.</div>
+        </div>
     </div>
 
     <div id="installer_section_backends" style="display: none;">
@@ -284,6 +309,7 @@
         You have selected:
         <br>&bullet; Theme: <span class="final_confirm_info" id="theme_val_info"></span>
         <br>&bullet; UI Is For: <span class="final_confirm_info" id="installed_for_val_info"></span>
+        <span id="login_val_row" style="display: none;"><br>&bullet; Login: <span class="final_confirm_info" id="login_val_info"></span></span>
         <br>&bullet; Backend: <span class="final_confirm_info" id="backend_val_info"></span>
         <br>&bullet; Model: <span class="final_confirm_info" id="model_val_info"></span>
         <br>Are you sure this is all correct?

@@ -30,6 +30,9 @@ class InstallerClass {
         for (let elem of document.getElementsByTagName('fieldset')) {
             elem.addEventListener('change', this.check.bind(this));
         }
+        for (let id of ['installer_lan_password', 'installer_lan_password_confirm']) {
+            getRequiredElementById(id).addEventListener('input', this.check.bind(this));
+        }
         for (let elem of getRequiredElementById('install_path_selection_field').getElementsByClassName('installer-click-radio')) {
             let radio = elem.getElementsByTagName('input')[0];
             elem.addEventListener('click', () => {
@@ -91,6 +94,51 @@ class InstallerClass {
         this.moveToPage(this.cur_part - 1);
     }
 
+    /** Returns true if the 'just yourself, with LAN access' option is selected and the password switch under it is on. */
+    isLanPasswordRequested() {
+        return getRadioSelectionInFieldset('installed_for_selection_field') == 'just_self_lan' && getRequiredElementById('installer_lan_password_enable').checked;
+    }
+
+    /** Returns a message describing what is wrong with the entered LAN password, or an empty string if it is acceptable. */
+    getLanPasswordProblem() {
+        let password = getRequiredElementById('installer_lan_password').value;
+        let confirm = getRequiredElementById('installer_lan_password_confirm').value;
+        if (password.length < 8) {
+            return 'The password must be at least 8 characters long.';
+        }
+        if (password.length > 200) {
+            return 'The password must be at most 200 characters long.';
+        }
+        if (password != confirm) {
+            return 'The two passwords do not match.';
+        }
+        return '';
+    }
+
+    /** Shows or hides the password options to match the current choices, and reports any problem with the entered password. */
+    updateLanPasswordUi() {
+        let isLan = getRadioSelectionInFieldset('installed_for_selection_field') == 'just_self_lan';
+        let wanted = this.isLanPasswordRequested();
+        getRequiredElementById('installer_lan_password_block').style.display = isLan ? 'block' : 'none';
+        getRequiredElementById('installer_lan_password_fields').style.display = wanted ? 'block' : 'none';
+        getRequiredElementById('installer_lan_password_warn').style.display = isLan && !wanted ? 'block' : 'none';
+        let anyTyped = getRequiredElementById('installer_lan_password').value.length > 0 || getRequiredElementById('installer_lan_password_confirm').value.length > 0;
+        getRequiredElementById('installer_lan_password_status').innerText = wanted && anyTyped ? this.getLanPasswordProblem() : '';
+    }
+
+    /** After a successful install, signs in as the new administrator (when a password was set) so the user is not asked to type it again, then opens the main page. */
+    finishInstall(loginName, prehashedPassword) {
+        let openMain = () => {
+            window.location.href = 'Text2Image';
+        };
+        if (!prehashedPassword) {
+            openMain();
+            return;
+        }
+        // If this fails for any reason, the main page just sends the user to the login page.
+        sendJsonToServer('API/Login', { username: loginName, password: prehashedPassword }, openMain, openMain);
+    }
+
     isPageComplete() {
         switch (this.parts[this.cur_part]) {
             case 'license':
@@ -104,7 +152,10 @@ class InstallerClass {
             case 'themes':
                 return getRadioSelectionInFieldset('theme_selection_field') != null;
             case 'installed_for':
-                return getRadioSelectionInFieldset('installed_for_selection_field') != null;
+                if (getRadioSelectionInFieldset('installed_for_selection_field') == null) {
+                    return false;
+                }
+                return !this.isLanPasswordRequested() || this.getLanPasswordProblem() == '';
             case 'backends':
                 let backend = getRadioSelectionInFieldset('backend_selection_field');
                 if (backend == null) {
@@ -126,6 +177,7 @@ class InstallerClass {
     }
 
     check() {
+        this.updateLanPasswordUi();
         let isComplete = this.isPageComplete();
         this.backButton.disabled = this.cur_part == 0;
         this.nextButton.innerText = this.cur_part == 0 ? "Agree" : "Next";
@@ -133,11 +185,18 @@ class InstallerClass {
         this.bottomInfo.innerText = `Step ${this.cur_part + 1} of ${this.parts.length}`;
         getRequiredElementById('installer_steps_fill').style.width = `${(this.cur_part + 1) / this.parts.length * 100}%`;
         if (!isComplete) {
-            this.bottomInfo.innerText += ' (Must choose an option)';
+            if (this.parts[this.cur_part] == 'installed_for' && getRadioSelectionInFieldset('installed_for_selection_field') != null) {
+                this.bottomInfo.innerText += ' (Must set a valid password, or turn the password option off)';
+            }
+            else {
+                this.bottomInfo.innerText += ' (Must choose an option)';
+            }
         }
         let data = this.getSubmittable();
         getRequiredElementById('theme_val_info').innerText = data.theme;
         getRequiredElementById('installed_for_val_info').innerText = data.installed_for;
+        getRequiredElementById('login_val_row').style.display = this.isLanPasswordRequested() ? 'inline' : 'none';
+        getRequiredElementById('login_val_info').innerText = `user '${getRequiredElementById('installer_local_user').value}' with the password you set`;
         getRequiredElementById('backend_val_info').innerText = data.backend;
         getRequiredElementById('model_val_info').innerText = data.models;
     }
@@ -165,13 +224,20 @@ class InstallerClass {
         };
     }
 
-    submit() {
+    /** Sends the install request to the server, including the chosen password (prehashed) if one was set. */
+    async submit() {
         let output = getRequiredElementById('install_output');
         let progress = getRequiredElementById('install_progress_spot');
         let bar = getRequiredElementById('install_progress_bar');
         let stepBar = getRequiredElementById('install_progress_step_bar');
         output.innerText = 'Sending...\n';
         let data = this.getSubmittable();
+        let loginName = getRequiredElementById('installer_local_user').value;
+        // Same client-side prehash the login page uses, so the server normally never receives the typed password itself.
+        data.password = '';
+        if (this.isLanPasswordRequested()) {
+            data.password = await doPasswordClientPrehash(loginName, getRequiredElementById('installer_lan_password').value);
+        }
         getRequiredElementById('installer_button_confirm').disabled = true;
         document.body.dataset.t2iState = 'generating';
         let timeLastRestart = 0;
@@ -200,7 +266,7 @@ class InstallerClass {
             }
             else if (response.success) {
                 document.body.dataset.t2iState = 'success';
-                window.location.href = 'Text2Image';
+                this.finishInstall(loginName, data.password);
             }
         }, 0, (e) => {
             getRequiredElementById('installer_button_confirm').disabled = false;

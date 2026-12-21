@@ -336,7 +336,8 @@ public static class BasicAPIFeatures
         [API.APIParameter("Selected models to predownload.")] string models,
         [API.APIParameter("If true, install with AMD GPU compatibility.")] bool install_amd,
         [API.APIParameter("Selected user language.")] string language,
-        [API.APIParameter("If true, make a Desktop shortcut.")] bool make_shortcut = false)
+        [API.APIParameter("If true, make a Desktop shortcut.")] bool make_shortcut = false,
+        [API.APIParameter("Optional password for the local administrator account, as prehashed by the installer page the same way the login page does. Only used when installed_for is 'just_self_lan'. If set, logging in will be required to use SwarmUI.")] string password = "")
     {
         if (Program.ServerSettings.IsInstalled)
         {
@@ -345,7 +346,7 @@ public static class BasicAPIFeatures
         }
         try
         {
-            await Installation.Install(socket, theme, installed_for, backend, models, install_amd, language, make_shortcut, session);
+            await Installation.Install(socket, theme, installed_for, backend, models, install_amd, language, make_shortcut, password, session);
         }
         catch (SwarmReadableErrorException ex)
         {

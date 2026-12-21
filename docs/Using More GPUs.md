@@ -74,6 +74,7 @@ Before we begin, let's plan how we're going to set things up.
     - Install SwarmUI on the Other Machine, again per [the README, here](https://github.com/mcmonkeyprojects/SwarmUI#installing-on-windows), with one specific change:
         - During the Installer UI that appears on first boot, you will get an option asking `Who is this SwarmUI installation going to be used by?` - make sure to Select the `Just Yourself, with LAN access` option. This is essential to allow the Main Machine to connect remotely in to your Other Machine.
         - ![img](/docs/images/lan-access.png)
+        - Right below it, the installer offers to `Require a password to open SwarmUI`. For an Other Machine, **turn this off**: the Main Machine connects to it as a backend, and that connection cannot log in to a password-protected SwarmUI (yet).
     - After it is installed, also configure any models/etc as desired.
         - Importantly, make sure any models you have on the Main Machine, you also copy to this Other Machine. These models must have the exact same filename and folder path.
             - For example, if you have `OfficialStableDiffusion/sd_xl_base_1.0.safetensors` on the Main Machine, you should have exactly the same `OfficialStableDiffusion/sd_xl_base_1.0.safetensors` on the Other Machine.

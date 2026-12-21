@@ -419,6 +419,7 @@ Websocket route for the initial installation from the UI.
 | install_amd | Boolean | If true, install with AMD GPU compatibility. | **(REQUIRED)** |
 | language | String | Selected user language. | **(REQUIRED)** |
 | make_shortcut | Boolean | If true, make a Desktop shortcut. | `False` |
+| password | String | Optional password for the local administrator account, as prehashed by the installer page the same way the login page does. Only used when installed_for is 'just_self_lan'. If set, logging in will be required to use SwarmUI. | (Empty String) |
 
 #### Return Format
 

@@ -79,6 +79,44 @@ public class Installation
         }
     }
 
+    /// <summary>Checks the password given to the installer is usable, without applying anything. The installer page sends it prehashed (see 'doPasswordClientPrehash' in 'site.js'), the same way the login page does, so only its transmitted form can be checked here.</summary>
+    public static void CheckInstallPassword(string installed_for, string password)
+    {
+        if (installed_for != "just_self_lan" || string.IsNullOrEmpty(password))
+        {
+            return;
+        }
+        // Same limits that the Login API places on the transmitted password, as otherwise the account could never be logged in to.
+        if (password.Length < 8 || password.Length > 500)
+        {
+            throw new SwarmUserErrorException("Invalid password input!");
+        }
+    }
+
+    /// <summary>Requires logging in to use SwarmUI, if a password was chosen for a LAN-accessible install. Sets that password on the default local (owner) account, which is the account to log in as.
+    /// Uses the existing 'UserAuthorization' settings, so everything can be adjusted later in the server settings. Does nothing for installs without a password.</summary>
+    public static async Task LoginProtection(string installed_for, string password)
+    {
+        CheckInstallPassword(installed_for, password);
+        if (installed_for != "just_self_lan")
+        {
+            return;
+        }
+        if (string.IsNullOrEmpty(password))
+        {
+            await Output("No password was set, so anyone on your network will be able to open SwarmUI without logging in.");
+            return;
+        }
+        await Output($"Requiring a login to use SwarmUI, as the user '{SessionHandler.LocalUserID}'.");
+        User user = Program.Sessions.GetUser(SessionHandler.LocalUserID);
+        user.Data.PasswordHashed = Utilities.HashPassword(user.UserID, password);
+        user.Data.IsPasswordSetByAdmin = false;
+        user.Save();
+        Program.ServerSettings.UserAuthorization.AuthorizationRequired = true;
+        // The bypass would let anything that reaches the server through this PC (eg a tunnel or proxy running here) skip the password, so everyone is asked, this PC included.
+        Program.ServerSettings.UserAuthorization.AllowLocalhostBypass = false;
+    }
+
     /// <summary>Configure the backend as ComfyUI specifically for Windows during installation.</summary>
     public static async Task<(string, string, bool)> BackendComfyWindows(bool install_amd)
     {
@@ -310,12 +348,13 @@ public class Installation
     }
 
     /// <summary>Main install function entry point.</summary>
-    public static async Task Install(WebSocket socket, string theme, string installed_for, string backend, string models, bool install_amd, string language, bool make_shortcut, Session session)
+    public static async Task Install(WebSocket socket, string theme, string installed_for, string backend, string models, bool install_amd, string language, bool make_shortcut, string password, Session session)
     {
         if (Directory.Exists("dlbackend/comfy"))
         {
             throw new SwarmUserErrorException("It looks like a previous install already exists here. If you are intentionally rerunning the installer, please delete 'Data' and 'dlbackend' folders from the Swarm folder.");
         }
+        CheckInstallPassword(installed_for, password);
         InstallSocket = socket;
         await Output("Installation request received, processing...");
         await Theme(theme);
@@ -338,6 +377,8 @@ public class Installation
         {
             MakeShortcut();
         }
+        // Last, right before saving, so a failed install is never left in a state that asks the installer itself for a login.
+        await LoginProtection(installed_for, password);
         SettingsApply();
         await Models(models, session);
         StepsThusFar++;

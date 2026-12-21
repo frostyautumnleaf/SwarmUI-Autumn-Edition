@@ -444,3 +444,48 @@ body.t2i-installer .form-group:not(.theme_preview) .form-check .install_hint a {
 body.t2i-installer .form-group:not(.theme_preview) .form-check-input {
     z-index: 2;
 }
+
+/* Password options shown under the 'with LAN access' install type. */
+body.t2i-installer .installer-password-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 4px 0 8px;
+}
+body.t2i-installer .installer-password-label {
+    margin-top: 4px;
+    color: var(--t2i-text);
+    font-size: 13px;
+    font-weight: 600;
+}
+body.t2i-installer .installer-password-input {
+    width: 100%;
+    max-width: 420px;
+    padding: 9px 12px;
+    color: var(--t2i-text);
+    background-color: var(--t2i-field);
+    border: 1px solid var(--t2i-line-strong);
+    border-radius: 10px;
+    font-size: 14px;
+    transition: border-color 0.2s, background-color 0.2s;
+}
+body.t2i-installer .installer-password-input:focus {
+    outline: none;
+    background-color: var(--t2i-field-hover);
+    border-color: var(--t2i-accent);
+}
+body.t2i-installer .installer-password-status {
+    min-height: 1.3em;
+    color: #e0a05c;
+    font-size: 13px;
+}
+body.t2i-installer .installer-password-warn {
+    margin: 4px 0 8px;
+    padding: 10px 14px;
+    color: var(--t2i-text);
+    background-color: color-mix(in srgb, #e0a05c 14%, transparent);
+    border: 1px solid color-mix(in srgb, #e0a05c 55%, transparent);
+    border-radius: 10px;
+    font-size: 13px;
+    line-height: 1.5;
+}

@@ -32,6 +32,7 @@ Currently, SwarmUI is only validated to be safely usable by **Friends and Family
 
 ## Basic Setup Guide
 
+- If you picked `Just Yourself, with LAN access` in the installer and left `Require a password to open SwarmUI` on, the parts of the steps below about the `local` account's password, enabling `AuthorizationRequired`, and disabling `AllowLocalhostBypass` are already done for you. The rest (roles, instance title, login notice, adding other users) is still up to you.
 - First, go to `Server` -> `Users`
     - Select the User named `local` (this is the default user any time you login locally)
     - Click `Change User Password` and set it to a password you will remember, and save
