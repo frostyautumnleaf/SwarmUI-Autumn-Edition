@@ -62,6 +62,21 @@ def install_guard():
     ComfyClient._http = comfy_http
 
 
+def install_card_repair():
+    """Has the cards OpenH3-IR loads from its cache repaired, so one stored in a wrong shape by an earlier run cannot fail later runs."""
+    try:
+        from h3ir import analyse
+    except ImportError:
+        return
+    load_cached = analyse.load_cached
+
+    def repaired(ref, model):
+        card = load_cached(ref, model)
+        return None if card is None else plain_card(card)
+
+    analyse.load_cached = repaired
+
+
 def scrub_remote_compile(json_data):
     """Empties the OpenH3-IR pack's remote-service field, so compiling always happens in this (guarded) process."""
     for node in (json_data.get("prompt") or {}).values():
@@ -122,8 +137,20 @@ def writes_brief(messages: list) -> bool:
     return system.get("role") == "system" and isinstance(content, str) and ("non_diegetic_music" in content or "H3 brief" in content)
 
 
+SCHEMA_WORDS = {"type", "title", "description", "items", "enum", "properties", "required", "additionalProperties"}
+JSON_TYPES = ("string", "array", "object", "integer", "number", "boolean")
+
+
+def is_schema_echo(value) -> bool:
+    """Whether a model answered a field with a piece of the schema it was shown, eg {"type": "string"}, instead of a value."""
+    return isinstance(value, dict) and value.get("type") in JSON_TYPES and set(value) <= SCHEMA_WORDS
+
+
 def plain_words(value) -> str:
     """Text for an answer that should have been one phrase but came as an object or a list."""
+    if is_schema_echo(value):
+        # Nothing was observed. An empty field is how OpenH3-IR reads that, where the word 'string' would end up in the brief.
+        return ""
     if isinstance(value, dict):
         value = list(value.values())
     if isinstance(value, (list, tuple)):
@@ -136,6 +163,8 @@ def plain_fields(answer, schema):
     an object or a list for text, or a single text for a list. OpenH3-IR calls string methods on these,
     eg on a video's camera or a subject's description, so a clip whose answer came back structured failed with an error."""
     kind = schema.get("type") if isinstance(schema, dict) else None
+    if kind == "array" and is_schema_echo(answer):
+        return []
     if kind == "string":
         return plain_words(answer) if isinstance(answer, (dict, list, tuple, int, float)) and not isinstance(answer, bool) else answer
     if kind == "object" and isinstance(answer, str) and "descriptor" in (schema.get("properties") or {}):
@@ -151,6 +180,25 @@ def plain_fields(answer, schema):
         if isinstance(answer, list):
             return [plain_fields(item, schema.get("items") or {}) for item in answer]
     return answer
+
+
+# The text and list fields of an OpenH3-IR analysis card.
+CARD_TEXT = ("summary", "environment", "lighting", "framing", "style", "motion", "camera", "composition")
+CARD_LISTS = ("subjects", "palette", "visible_text")
+
+
+def plain_card(card):
+    """Makes an analysis card that OpenH3-IR loaded from its cache match its schema, as plain_fields does for a fresh answer.
+    OpenH3-IR keeps every card it makes, for any later run with the same file, and a card made from a misbehaving answer is kept as it was.
+    It is not checked on the way back in, so such a card failed every run that attached that file, with the same errors as before."""
+    from h3ir.analyse import IMAGE_SCHEMA
+    for name in CARD_TEXT:
+        value = getattr(card, name, "")
+        if not isinstance(value, str):
+            setattr(card, name, plain_words(value))
+    for name in CARD_LISTS:
+        setattr(card, name, plain_fields(getattr(card, name, None) or [], IMAGE_SCHEMA["properties"][name]))
+    return card
 
 
 @contextlib.contextmanager
@@ -612,6 +660,7 @@ class SwarmOpenH3IRClipPrompts:
 
 
 install_guard()
+install_card_repair()
 try:
     from server import PromptServer
     PromptServer.instance.add_on_prompt_handler(scrub_remote_compile)
