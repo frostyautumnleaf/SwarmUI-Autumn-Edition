@@ -618,6 +618,9 @@ function showPromptMediaMenu(media, menuButton, x = null, y = null) {
     if (media.tagName == 'IMG' && media.naturalWidth > 0 && media.naturalHeight > 0) {
         buttons.push(...getImageResolutionOptions(media.naturalWidth, media.naturalHeight));
     }
+    if (media.tagName == 'VIDEO' && media.videoWidth > 0 && media.videoHeight > 0 && Number.isFinite(media.duration) && media.duration > 0) {
+        buttons.push(...getVideoMatchOptions(media.videoWidth, media.videoHeight, media.duration));
+    }
     if (media.tagName == 'VIDEO') {
         buttons.push({
             key: 'Split Audio',

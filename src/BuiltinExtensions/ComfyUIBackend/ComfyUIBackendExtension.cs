@@ -750,7 +750,7 @@ public class ComfyUIBackendExtension : Extension
     public static T2IRegisteredParam<bool> OpenH3IRUseGPU;
 
     /// <summary>Integer parameters for OpenH3-IR.</summary>
-    public static T2IRegisteredParam<int> OpenH3IRShots, OpenH3IRSeed;
+    public static T2IRegisteredParam<int> OpenH3IRShots, OpenH3IRSeed, OpenH3IRMinImageTokens, OpenH3IRMaxImageTokens;
 
     /// <summary>Parameters for the H3-Optimizations nodes. 'H3MemoryOptimization' and 'H3SparseAttention' are always sent when the group is enabled, so their presence marks the group as on.</summary>
     public static T2IRegisteredParam<bool> H3MemoryOptimization, H3SparseAttention, H3SparseDenserEarly;
@@ -1045,6 +1045,12 @@ public class ComfyUIBackendExtension : Extension
             ));
         OpenH3IRUseGPU = T2IParamTypes.Register<bool>(new("OpenH3 IR Use GPU", "Runs the language model on your NVIDIA card with Strata, instead of on the CPU with llama.cpp.\nOnly one side holds video memory at a time: ComfyUI's models are unloaded, Strata loads, writes the brief and unloads, then ComfyUI loads its models again.\nNeeds the 'Set up local GPU LLM' button once, and a Qwen4-35B-A3B '.gguf' in 'OpenH3 IR Model Path' (with its mmproj file beside it to read pictures).\nHas no effect if 'OpenH3 IR LLM URL' is filled in.",
             "false", IgnoreIf: "false", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2.8, DoNotPreview: true
+            ));
+        OpenH3IRMinImageTokens = T2IParamTypes.Register<int>(new("OpenH3 IR Min Image Tokens", "The fewest tokens the language model reads each attached picture, and each frame it looks at of an attached video, with. Smaller ones are scaled up to this.\nMore tokens keep more detail (small text, faces) but are slower, on the CPU most of all. Qwen-VL grounding wants at least 1024.\nOnly used with the built-in server (when 'OpenH3 IR LLM URL' is empty), and only by language models that read pictures at any size, like Qwen-VL. Changing it restarts the server.\nMust not be above 'OpenH3 IR Max Image Tokens'.",
+            $"{OpenH3IRLocalLLM.DefaultMinImageTokens}", Min: 1, Max: OpenH3IRLocalLLM.LimitImageTokens, IgnoreIf: $"{OpenH3IRLocalLLM.DefaultMinImageTokens}", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2.85, DoNotPreview: true
+            ));
+        OpenH3IRMaxImageTokens = T2IParamTypes.Register<int>(new("OpenH3 IR Max Image Tokens", "The most tokens the language model reads each attached picture, and each frame it looks at of an attached video, with. Larger ones are scaled down to this.\nFewer tokens are faster, but lose detail. With 'OpenH3 IR Use GPU', a higher number also takes more video memory for the picture reader.\nOnly used with the built-in server (when 'OpenH3 IR LLM URL' is empty), and only by language models that read pictures at any size, like Qwen-VL. Changing it restarts the server.\nMust not be below 'OpenH3 IR Min Image Tokens'.",
+            $"{OpenH3IRLocalLLM.DefaultMaxImageTokens}", Min: 1, Max: OpenH3IRLocalLLM.LimitImageTokens, IgnoreIf: $"{OpenH3IRLocalLLM.DefaultMaxImageTokens}", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 2.9, DoNotPreview: true
             ));
         OpenH3IRCreativity = T2IParamTypes.Register<string>(new("OpenH3 IR Invention", "How much the writer adds where your prompt is silent.",
             "balanced", FeatureFlag: irFlags, Group: GroupOpenH3IR, Permission: Permissions.ParamVideo, OrderPriority: 3, DoNotPreview: true, GetValues: (_) => ["restrained", "balanced", "bold", "extreme"]

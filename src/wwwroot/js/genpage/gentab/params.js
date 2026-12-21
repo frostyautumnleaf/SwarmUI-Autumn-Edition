@@ -105,6 +105,55 @@ let aspectRatios = [
     new AspectRatio("9:21", 320, 768)
 ];
 
+/** Sets the Aspect Ratio to Custom, and the resolution to match this exact aspect ratio at the current model's standard size (rounded to x32 pixels). */
+function useExactAspectRatio(imageWidth, imageHeight) {
+    let inputAspectRatio = getRequiredElementById('input_aspectratio');
+    let inputWidth = getRequiredElementById('input_width');
+    let inputHeight = getRequiredElementById('input_height');
+    inputAspectRatio.value = "Custom";
+    triggerChangeFor(inputAspectRatio);
+    let ratio = imageWidth / imageHeight;
+    let width = Math.round(Math.sqrt(512 * 512 * ratio));
+    let height = Math.round(512 * 512 / width);
+    inputWidth.value = roundTo(width * (currentModelHelper.curWidth == 0 ? 512 : currentModelHelper.curWidth) / 512, 32);
+    inputHeight.value = roundTo(height * (currentModelHelper.curHeight == 0 ? 512 : currentModelHelper.curHeight) / 512, 32);
+    triggerChangeFor(inputWidth);
+    triggerChangeFor(inputHeight);
+}
+
+/** Turns on the video frame count input that is in use (Text2Video Frames, unless only Video Frames is on) and sets it to this many seconds, at the Video FPS the input uses. */
+function useVideoLength(seconds) {
+    let inputIds = ['input_text2videoframes', 'input_videoframes'].filter(id => document.getElementById(`${id}_seconds`));
+    let inputId = inputIds.find(id => document.getElementById(`${id}_toggle`)?.checked) ?? inputIds[0];
+    if (!inputId) {
+        return;
+    }
+    let toggler = document.getElementById(`${inputId}_toggle`);
+    if (toggler && !toggler.checked) {
+        toggler.checked = true;
+        doToggleEnable(inputId);
+    }
+    // The seconds box turns seconds into frames the same way the input does when typed in, including the FPS and the limits.
+    let secondsInput = getRequiredElementById(`${inputId}_seconds`);
+    secondsInput.value = seconds;
+    secondsInput.dispatchEvent(new Event('input'));
+}
+
+/** Gets the menu options that match the generation to an attached video: its length as the frame count, and its exact aspect ratio. */
+function getVideoMatchOptions(videoWidth, videoHeight, seconds) {
+    return [
+        {
+            key: 'Use Frame Count And Aspect Ratio',
+            title: "Sets the frame count to this video's length (at the Video FPS), and sets the Aspect Ratio to Custom with a resolution that matches this video's aspect ratio at the model's standard size (rounded to x32 pixels)",
+            action: () => {
+                // The aspect ratio goes first, as anything but 'Custom' recalculates the width and height.
+                useExactAspectRatio(videoWidth, videoHeight);
+                useVideoLength(seconds);
+            }
+        }
+    ];
+}
+
 function getImageResolutionOptions(imageWidth, imageHeight) {
     let inputAspectRatio = getRequiredElementById('input_aspectratio');
     let inputWidth = getRequiredElementById('input_width');
@@ -130,17 +179,7 @@ function getImageResolutionOptions(imageWidth, imageHeight) {
         {
             key: 'Use Exact Aspect Ratio',
             title: "Sets the Aspect Ratio to Custom, and resolution to a perfectly matched aspect ratio for this image (rounded to x32 pixels)",
-            action: () => {
-                inputAspectRatio.value = "Custom";
-                triggerChangeFor(inputAspectRatio);
-                let ratio = imageWidth / imageHeight;
-                let width = Math.round(Math.sqrt(512 * 512 * ratio));
-                let height = Math.round(512 * 512 / width);
-                inputWidth.value = roundTo(width * (currentModelHelper.curWidth == 0 ? 512 : currentModelHelper.curWidth) / 512, 32);
-                inputHeight.value = roundTo(height * (currentModelHelper.curHeight == 0 ? 512 : currentModelHelper.curHeight) / 512, 32);
-                triggerChangeFor(inputWidth);
-                triggerChangeFor(inputHeight);
-            }
+            action: () => useExactAspectRatio(imageWidth, imageHeight)
         },
         {
             key: 'Use Resolution',

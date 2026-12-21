@@ -2551,7 +2551,10 @@ public partial class WorkflowGenerator
         {
             swapGPU = UserInput.Get(ComfyUIBackendExtension.OpenH3IRUseGPU, false);
             string path = UserInput.Get(ComfyUIBackendExtension.OpenH3IRModelPath, "");
-            url = (swapGPU ? OpenH3IRStrata.EnsureRunning(path) : OpenH3IRLocalLLM.EnsureRunning(path)).GetAwaiter().GetResult();
+            int minImageTokens = UserInput.Get(ComfyUIBackendExtension.OpenH3IRMinImageTokens, OpenH3IRLocalLLM.DefaultMinImageTokens);
+            int maxImageTokens = UserInput.Get(ComfyUIBackendExtension.OpenH3IRMaxImageTokens, OpenH3IRLocalLLM.DefaultMaxImageTokens);
+            OpenH3IRLocalLLM.CheckImageTokens(minImageTokens, maxImageTokens);
+            url = (swapGPU ? OpenH3IRStrata.EnsureRunning(path, minImageTokens, maxImageTokens) : OpenH3IRLocalLLM.EnsureRunning(path, minImageTokens, maxImageTokens)).GetAwaiter().GetResult();
             // The built-in servers hold exactly one model each, so no model name is needed.
             model = swapGPU ? OpenH3IRStrata.ModelName : "";
         }

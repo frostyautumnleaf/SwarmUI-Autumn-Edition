@@ -49,6 +49,9 @@ public static class OpenH3IRStrata
     /// <summary>The model file the running server was started with.</summary>
     public static string RunningModel;
 
+    /// <summary>The picture token limits the running server was started with, as 'min-max'.</summary>
+    public static string RunningImageTokens;
+
     /// <summary>Runs one step of setting up, and throws with the end of its output if it fails.</summary>
     public static async Task RunStep(string step, string program, string[] args, string workingDirectory)
     {
@@ -180,8 +183,9 @@ public static class OpenH3IRStrata
         return pack;
     }
 
-    /// <summary>Writes the run config for a model, with its picture reader if there is a vision file beside it.</summary>
-    public static string WriteConfig(string model, string pack)
+    /// <summary>Writes the run config for a model, with its picture reader if there is a vision file beside it.
+    /// <paramref name="minImageTokens"/> and <paramref name="maxImageTokens"/> are the fewest and most tokens the reader turns a picture into.</summary>
+    public static string WriteConfig(string model, string pack, int minImageTokens, int maxImageTokens)
     {
         string projector = OpenH3IRLocalLLM.FindMMProj(model);
         JArray args = new("--pack", pack, "--native", model, "--expert-profile", $"{Folder}/expert-profile.bin", "--expert-cache", "auto",
@@ -204,7 +208,7 @@ public static class OpenH3IRStrata
         {
             args.Add("--vision");
             // 'elastic' off: the reader takes its video memory before the engine sizes itself. Started later, it finds the card full and falls back to the CPU.
-            config["vision"] = new JObject() { ["exe"] = $"{Source}/build-vision/bin/strata-vision", ["mmproj"] = projector, ["model"] = model, ["gpu"] = true, ["elastic"] = false, ["min_tokens"] = 1024 };
+            config["vision"] = new JObject() { ["exe"] = $"{Source}/build-vision/bin/strata-vision", ["mmproj"] = projector, ["model"] = model, ["gpu"] = true, ["elastic"] = false, ["min_tokens"] = minImageTokens, ["max_tokens"] = maxImageTokens };
             Logs.Info($"[OpenH3-IR Strata] Using vision file {Path.GetFileName(projector)}");
         }
         else
@@ -217,8 +221,9 @@ public static class OpenH3IRStrata
     }
 
     /// <summary>Starts the server if it is not already running that model, and returns its OpenAI-style base URL. Nothing is loaded onto the GPU until the first request.
-    /// <paramref name="customModel"/> is the first file of a Qwen4-35B-A3B GGUF.</summary>
-    public static async Task<string> EnsureRunning(string customModel)
+    /// <paramref name="customModel"/> is the first file of a Qwen4-35B-A3B GGUF.
+    /// <paramref name="minImageTokens"/> and <paramref name="maxImageTokens"/> limit how many tokens a picture is read with. The server is restarted if they differ from the running one.</summary>
+    public static async Task<string> EnsureRunning(string customModel, int minImageTokens = OpenH3IRLocalLLM.DefaultMinImageTokens, int maxImageTokens = OpenH3IRLocalLLM.DefaultMaxImageTokens)
     {
         await Lock.WaitAsync(Program.GlobalProgramCancel);
         try
@@ -236,9 +241,10 @@ public static class OpenH3IRStrata
             {
                 throw new SwarmUserErrorException($"'OpenH3 IR Use GPU' needs a Qwen4-35B-A3B '.gguf' file (the first one, if split) in 'OpenH3 IR Model Path', got '{customModel}'.");
             }
+            string imageTokens = $"{minImageTokens}-{maxImageTokens}";
             if (Server is not null && !Server.HasExited)
             {
-                if (RunningModel == model)
+                if (RunningModel == model && RunningImageTokens == imageTokens)
                 {
                     return $"http://127.0.0.1:{Port}/v1";
                 }
@@ -250,7 +256,7 @@ public static class OpenH3IRStrata
             }
             // The CPU server has no use while this one is in charge, and its model takes RAM that Strata can put to use.
             OpenH3IRLocalLLM.Stop();
-            string config = WriteConfig(model, await Prepare(model));
+            string config = WriteConfig(model, await Prepare(model), minImageTokens, maxImageTokens);
             using (TcpListener listener = new(IPAddress.Loopback, 0))
             {
                 listener.Start();
@@ -272,6 +278,7 @@ public static class OpenH3IRStrata
             Logs.Info("[OpenH3-IR Strata] Starting the local GPU language model server...");
             Server = Process.Start(start);
             RunningModel = model;
+            RunningImageTokens = imageTokens;
             Server.OutputDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR Strata] {e.Data}");
             Server.ErrorDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR Strata] {e.Data}");
             Server.BeginOutputReadLine();

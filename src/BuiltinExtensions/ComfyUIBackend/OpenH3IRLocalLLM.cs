@@ -51,6 +51,27 @@ public static class OpenH3IRLocalLLM
     /// <summary>The model file the running server was started with.</summary>
     public static string RunningModel;
 
+    /// <summary>The picture token limits the running server was started with, as 'min-max'.</summary>
+    public static string RunningImageTokens;
+
+    /// <summary>Default for the fewest tokens a picture is read with. Qwen-VL grounding wants at least 1024.</summary>
+    public const int DefaultMinImageTokens = 1024;
+
+    /// <summary>Default for the most tokens a picture is read with, which is also Strata's own default.</summary>
+    public const int DefaultMaxImageTokens = 4096;
+
+    /// <summary>The highest picture token limit that can be set.</summary>
+    public const int LimitImageTokens = 16384;
+
+    /// <summary>Throws a readable error if the picture token limits contradict each other.</summary>
+    public static void CheckImageTokens(int minImageTokens, int maxImageTokens)
+    {
+        if (minImageTokens > maxImageTokens)
+        {
+            throw new SwarmUserErrorException($"'OpenH3 IR Min Image Tokens' ({minImageTokens}) cannot be above 'OpenH3 IR Max Image Tokens' ({maxImageTokens}).");
+        }
+    }
+
     /// <summary>Context size. OpenH3-IR's writing calls ask for up to 20000 output tokens on top of prompts of over 10000, so this leaves room for both.</summary>
     public const int ContextSize = 40960;
 
@@ -203,8 +224,9 @@ public static class OpenH3IRLocalLLM
     }
 
     /// <summary>Starts the server if needed, waits until it has loaded, and returns its OpenAI-compatible address.
-    /// <paramref name="customModel"/> is a GGUF file to use instead of the downloaded one, or empty.</summary>
-    public static async Task<string> EnsureRunning(string customModel = "")
+    /// <paramref name="customModel"/> is a GGUF file to use instead of the downloaded one, or empty.
+    /// <paramref name="minImageTokens"/> and <paramref name="maxImageTokens"/> limit how many tokens a picture is read with. The server is restarted if they differ from the running one.</summary>
+    public static async Task<string> EnsureRunning(string customModel = "", int minImageTokens = DefaultMinImageTokens, int maxImageTokens = DefaultMaxImageTokens)
     {
         await Lock.WaitAsync(Program.GlobalProgramCancel);
         try
@@ -229,9 +251,10 @@ public static class OpenH3IRLocalLLM
             {
                 throw new SwarmUserErrorException("No model for the local OpenH3 IR server. Click 'Download default model' in the OpenH3 IR group, or set 'OpenH3 IR Model Path' to your own.");
             }
+            string imageTokens = $"{minImageTokens}-{maxImageTokens}";
             if (Server is not null && !Server.HasExited)
             {
-                if (RunningModel == model)
+                if (RunningModel == model && RunningImageTokens == imageTokens)
                 {
                     return $"http://127.0.0.1:{Port}/v1";
                 }
@@ -260,7 +283,7 @@ public static class OpenH3IRLocalLLM
             }
             if (projector is not null)
             {
-                arguments.AddRange(["--mmproj", projector, "--no-mmproj-offload", "--image-min-tokens", "1024"]);
+                arguments.AddRange(["--mmproj", projector, "--no-mmproj-offload", "--image-min-tokens", $"{minImageTokens}", "--image-max-tokens", $"{maxImageTokens}"]);
                 Logs.Info($"[OpenH3-IR LLM] Using vision file {Path.GetFileName(projector)}");
             }
             else
@@ -279,6 +302,7 @@ public static class OpenH3IRLocalLLM
             Logs.Info("[OpenH3-IR LLM] Starting the local CPU language model server...");
             Server = Process.Start(start);
             RunningModel = model;
+            RunningImageTokens = imageTokens;
             Server.OutputDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR LLM] {e.Data}");
             Server.ErrorDataReceived += (_, e) => Logs.Verbose($"[OpenH3-IR LLM] {e.Data}");
             Server.BeginOutputReadLine();
