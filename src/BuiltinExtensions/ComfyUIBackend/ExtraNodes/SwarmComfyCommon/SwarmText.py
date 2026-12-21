@@ -425,7 +425,8 @@ def wrap_in_shell(empty_batches, probe_batches, content):
         if isinstance(a, int) and isinstance(b, int):
             matched = a == b
         elif isinstance(a, dict) and isinstance(b, dict):
-            matched = a.get("data") is b.get("data")
+            # A video reference is sliced into a new tensor on every tokenize call, so equal content counts as the same reference too.
+            matched = a.get("data") is b.get("data") or (isinstance(a.get("data"), torch.Tensor) and isinstance(b.get("data"), torch.Tensor) and torch.equal(a["data"], b["data"]))
         else:
             matched = a is b
         if not matched:
