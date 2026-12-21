@@ -105,24 +105,29 @@ let aspectRatios = [
     new AspectRatio("9:21", 320, 768)
 ];
 
-/** Finds the width and height, as multiples of the model's resolution precision with a pixel count within 'tolerance' (0.15 is 15%) of the model's standard, whose aspect ratio is closest to the given one.
- * A tie goes to the pixel count closest to the standard. Returns null if no size fits. */
-function getClosestResolutionFor(aspect, tolerance) {
+/** Finds the width and height closest to a video's own size that the model's resolution precision allows.
+ * Each side is a multiple of the precision, and at most one precision step away from the video's side. Of those, the aspect ratio closest to the video's wins, and a tie goes to the size closest to the video's.
+ * A video that already has an allowed size gets exactly that size. Returns null if no size is allowed. */
+function getClosestResolutionFor(videoWidth, videoHeight) {
     let precision = getResolutionPrecision();
-    let standardPixels = (currentModelHelper.curWidth || 512) * (currentModelHelper.curHeight || 512);
-    let best = null;
-    for (let height = precision; height <= 16384; height += precision) {
-        // The widths that keep the pixel count in range. For a height, the best width is one of the two multiples either side of the ideal, moved into that range.
-        let minWidth = Math.max(64, Math.ceil(standardPixels * (1 - tolerance) / height / precision) * precision);
-        let maxWidth = Math.min(16384, Math.floor(standardPixels * (1 + tolerance) / height / precision) * precision);
-        if (height < 64 || minWidth > maxWidth) {
-            continue;
+    let aspect = videoWidth / videoHeight;
+    // The input only takes 64 to 16384 pixels per side.
+    let targetWidth = Math.min(16384, Math.max(64, videoWidth));
+    let targetHeight = Math.min(16384, Math.max(64, videoHeight));
+    let getSides = (target) => {
+        let sides = [];
+        for (let side = Math.ceil((target - precision) / precision) * precision; side <= target + precision; side += precision) {
+            if (side >= 64 && side <= 16384) {
+                sides.push(side);
+            }
         }
-        for (let ideal of [Math.floor(height * aspect / precision) * precision, Math.ceil(height * aspect / precision) * precision]) {
-            let width = Math.min(maxWidth, Math.max(minWidth, ideal));
-            let pixels = width * height;
+        return sides;
+    };
+    let best = null;
+    for (let width of getSides(targetWidth)) {
+        for (let height of getSides(targetHeight)) {
             let error = Math.abs(Math.log(width / height / aspect));
-            let distance = Math.abs(Math.log(pixels / standardPixels));
+            let distance = Math.abs(width - targetWidth) + Math.abs(height - targetHeight);
             if (!best || error < best.error - 1e-9 || (Math.abs(error - best.error) <= 1e-9 && distance < best.distance)) {
                 best = { width: width, height: height, error: error, distance: distance };
             }
@@ -131,19 +136,12 @@ function getClosestResolutionFor(aspect, tolerance) {
     return best;
 }
 
-/** Sets the Aspect Ratio to Custom, and the resolution to the closest match to a video's aspect ratio that the model's resolution precision allows, at about the model's standard pixel count. */
-function useVideoAspectRatio(videoWidth, videoHeight) {
+/** Sets the Aspect Ratio to Custom, and the resolution to a video's own width and height, or the closest the model's resolution precision allows. */
+function useVideoSize(videoWidth, videoHeight) {
     let inputAspectRatio = getRequiredElementById('input_aspectratio');
     let inputWidth = getRequiredElementById('input_width');
     let inputHeight = getRequiredElementById('input_height');
-    let size = null;
-    // A very wide or tall video has no size close to the standard pixel count, so the range widens until one fits.
-    for (let tolerance of [0.15, 0.5, 3]) {
-        size = getClosestResolutionFor(videoWidth / videoHeight, tolerance);
-        if (size) {
-            break;
-        }
-    }
+    let size = getClosestResolutionFor(videoWidth, videoHeight);
     if (!size) {
         return;
     }
@@ -173,15 +171,15 @@ function useVideoLength(seconds) {
     secondsInput.dispatchEvent(new Event('input'));
 }
 
-/** Gets the menu options that match the generation to an attached video: its length as the frame count, and its aspect ratio. */
+/** Gets the menu options that match the generation to an attached video: its length as the frame count, and its width and height. */
 function getVideoMatchOptions(videoWidth, videoHeight, seconds) {
     return [
         {
-            key: 'Use Frame Count And Aspect Ratio',
-            title: "Sets the frame count to this video's length (at the Video FPS), and sets the Aspect Ratio to Custom with the resolution closest to this video's aspect ratio that the model allows (multiples of its resolution step, near its standard pixel count)",
+            key: 'Use Frame Count And Size',
+            title: "Sets the frame count to this video's length (at the Video FPS), and sets the Aspect Ratio to Custom with this video's width and height. If the model needs a multiple of its resolution step (like 32), the closest size to this video's aspect ratio that it allows is used instead",
             action: () => {
-                // The aspect ratio goes first, as anything but 'Custom' recalculates the width and height.
-                useVideoAspectRatio(videoWidth, videoHeight);
+                // The size goes first, as anything but 'Custom' recalculates the width and height.
+                useVideoSize(videoWidth, videoHeight);
                 useVideoLength(seconds);
             }
         }
