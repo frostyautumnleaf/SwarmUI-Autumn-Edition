@@ -32,6 +32,14 @@ NODE_CLASS_MAPPINGS = (
 )
 
 try:
+    # Needs a ComfyUI recent enough to have MiniMax H3 and multi-GPU model clones.
+    from . import SwarmMultiGPU
+    NODE_CLASS_MAPPINGS.update(SwarmMultiGPU.NODE_CLASS_MAPPINGS)
+except:
+    print("Error: SwarmMultiGPU failed to import")
+    traceback.print_exc()
+
+try:
     from . import SwarmClipSeg
     NODE_CLASS_MAPPINGS.update(SwarmClipSeg.NODE_CLASS_MAPPINGS)
 except:

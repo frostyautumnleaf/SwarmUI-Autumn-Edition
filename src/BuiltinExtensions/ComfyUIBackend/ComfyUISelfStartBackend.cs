@@ -42,7 +42,7 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
         [ManualSettingsOptions(Impl = null, Vals = ["false", "true", "taesd"], ManualNames = ["Disabled", "Enabled (fast latent2rgb)", "Enabled HD (slow TAESD)"])]
         public string EnablePreviews = "true";
 
-        [ConfigComment("Which GPU to use, if multiple are available.\nShould be a single number, like '0'.\nYou can use syntax like '0,1' to provide multiple GPUs to one backend (only applicable if you have custom nodes that can take advantage of this.)")]
+        [ConfigComment("Which GPU to use, if multiple are available.\nShould be a single number, like '0'.\nIf this is your only self-start ComfyUI backend (and not on Windows), it can also reach your other Nvidia GPUs, which the 'Multi-GPU Generation' option uses. Everything else runs on this GPU.\nYou can use syntax like '0,1' to give exactly those GPUs to one backend (only applicable if you have custom nodes that can take advantage of this.)")]
         public string GPU_ID = "0";
 
         [ConfigComment("How many extra requests may queue up on this backend while one is processing.\n0 means one a single live gen, 1 means a live gen and an extra waiting.\n-1 means this is a UI-only instance that cannot do actual gens.")]
@@ -505,7 +505,37 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
             Logs.Debug($"Failed to read ComfyUI-{BackendData.ID} git commit: {ex.ReadableString()}");
         }
         AddLoadStatus("Starting self-start ComfyUI process...");
-        await NetworkBackendUtils.DoSelfStart(Settings.StartScript, this, $"ComfyUI-{BackendData.ID}", $"backend-{BackendData.ID}", Settings.GPU_ID, Settings.ExtraArgs.Trim() + " --port {PORT}" + addedArgs, InitInternal, (p, r) => { Port = p; RunningProcess = r; }, Settings.AutoRestart);
+        await NetworkBackendUtils.DoSelfStart(Settings.StartScript, this, $"ComfyUI-{BackendData.ID}", $"backend-{BackendData.ID}", VisibleGPUs(), Settings.ExtraArgs.Trim() + " --port {PORT}" + addedArgs, InitInternal, (p, r) => { Port = p; RunningProcess = r; }, Settings.AutoRestart);
+    }
+
+    /// <summary>Returns the GPUs this backend's ComfyUI process may see, as a CUDA_VISIBLE_DEVICES list. The GPU_ID comes first, and ComfyUI runs everything on that first GPU unless a generation asks for more (eg Multi-GPU Generation).
+    /// When this is the only enabled self-start ComfyUI backend and its GPU_ID is a single Nvidia GPU, every other Nvidia GPU is listed after it, so one backend can use all GPUs without extra configuration.
+    /// Not done on Windows, where ComfyUI itself sticks to a single visible GPU by default because of an Nvidia driver issue.</summary>
+    public string VisibleGPUs()
+    {
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) || !int.TryParse(Settings.GPU_ID.Trim(), out int mainGPU))
+        {
+            return Settings.GPU_ID;
+        }
+        int selfStartBackends = Program.Backends.AllBackends.Values.Count(b => b?.AbstractBackend is ComfyUISelfStartBackend selfStart && selfStart.IsEnabled);
+        if (selfStartBackends > 1)
+        {
+            return Settings.GPU_ID;
+        }
+        NvidiaUtil.NvidiaInfo[] gpus = NvidiaUtil.QueryNvidia();
+        if (gpus is null || gpus.Length < 2 || mainGPU < 0 || mainGPU >= gpus.Length)
+        {
+            return Settings.GPU_ID;
+        }
+        List<int> visible = [mainGPU];
+        for (int i = 0; i < gpus.Length; i++)
+        {
+            if (i != mainGPU)
+            {
+                visible.Add(i);
+            }
+        }
+        return string.Join(",", visible);
     }
 
     public async Task DoLibFixes(bool doFixFrontend, bool doLatestFrontend)

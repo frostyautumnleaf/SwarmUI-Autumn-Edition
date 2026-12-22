@@ -693,6 +693,11 @@ public class ComfyUIBackendExtension : Extension
                     FeaturesDiscardIfNotFound.Remove(featureId);
                 }
             }
+            // The multi-GPU node reports how many GPUs its ComfyUI can see, so the option only shows where it can help.
+            if (rawObjectInfo.TryGetValue("SwarmMiniMaxH3MultiGPU", out JToken multiGPUNode) && (multiGPUNode["input"]?["required"]?["max_gpus"]?[1]?["swarm_visible_gpus"]?.Value<int>() ?? 0) > 1)
+            {
+                FeaturesSupported.Add("multigpu_generation");
+            }
             foreach (string feature in FeaturesDiscardIfNotFound)
             {
                 FeaturesSupported.Remove(feature);
@@ -775,6 +780,9 @@ public class ComfyUIBackendExtension : Extension
 
     /// <summary>The sampling temperature of the MiniMax H3 Guide's enhancer.</summary>
     public static T2IRegisteredParam<double> H3GuideTemperature;
+
+    /// <summary>Parameter: split each generation across every GPU its ComfyUI backend can use. Set from the switch at the top of the Generate tab's sidebar.</summary>
+    public static T2IRegisteredParam<bool> MultiGPUGeneration;
 
     /// <summary>Parameters for the H3-Optimizations nodes. 'H3MemoryOptimization' and 'H3SparseAttention' are always sent when the group is enabled, so their presence marks the group as on.</summary>
     public static T2IRegisteredParam<bool> H3MemoryOptimization, H3SparseAttention, H3SparseDenserEarly;
@@ -1180,6 +1188,10 @@ public class ComfyUIBackendExtension : Extension
             ));
         H3GuideSeed = T2IParamTypes.Register<int>(new("MiniMax H3 Guide Seed", "Changes how the enhancer writes, not the sampler seed.",
             "0", IgnoreIf: "0", Min: 0, Max: int.MaxValue, FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 28, IsAdvanced: true, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true
+            ));
+        // ================================================ Multi-GPU ================================================
+        MultiGPUGeneration = T2IParamTypes.Register<bool>(new("Multi-GPU Generation", "Splits every model step of a generation across all your GPUs, so one video finishes much faster (this is not batching).\nCurrently applies to MiniMax H3 models. The result is the same as a one-GPU run.\nNeeds no backend setup when you have a single self-start ComfyUI backend (on Linux): it can reach every Nvidia GPU, and only uses the extra ones while this is on.\nWhile on, H3 Optimizations (memory optimization and sparse attention) and Torch Compile are skipped for MiniMax H3, as they replace the model code that gets split.\nSet with the switch at the top of the sidebar.",
+            "false", IgnoreIf: "false", FeatureFlag: "multigpu_generation", VisibleNormally: false, OrderPriority: -80, ChangeWeight: 1, DoNotPreview: true
             ));
         // ================================================ H3 Optimizations ================================================
         GroupH3Optimizations = new T2IParamGroup("H3 Optimizations", Toggles: true, Open: false, OrderPriority: 40, Parent: T2IParamTypes.GroupAdvancedVideo,

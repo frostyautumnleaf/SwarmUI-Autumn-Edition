@@ -10,6 +10,23 @@ To use more GPUs in your machine, simply add more self-start backends (interface
     - Note, if you have mixed different GPUs, the IDs are not necessarily predictable, but they are consistent. Nvidia has acknowledged that the hardware order doesn't match the smi order: <https://forums.developer.nvidia.com/t/cuda-visible-devices-being-ignored/41808> *(This is annoying and I wish they'd fix it)*
         - So, test what GPU is actually used for each ID by triggering generations on each backend and watching usage. It will be consistent as long as you don't change pcie hardware.
 
+### One Generation On Several GPUs (Multi-GPU Generation)
+
+Separate backends per GPU run separate generations side by side. To instead make one generation finish faster by putting all your GPUs to work on it, use **Multi-GPU generation**:
+- Turn on the `Multi-GPU generation` switch at the top of the Generate tab's parameter sidebar. It only shows when a backend can reach more than one GPU.
+    - With a single self-start ComfyUI backend, this needs no setup: SwarmUI lets that backend reach every Nvidia GPU in the machine. Its `GPU_ID` stays the GPU everything else runs on, and the other GPUs are only used while the switch is on.
+    - With several self-start backends, each one only sees its own `GPU_ID`, so they do not share GPUs. To give one of them several GPUs, set its `GPU_ID` to a comma-separated list, eg `0,1,2`.
+    - On Windows, ComfyUI defaults to a single visible GPU because of an Nvidia driver issue, so SwarmUI does not add the other GPUs automatically there. Set `GPU_ID` to a list such as `0,1,2` to use them.
+- Every step of the generation is then split across all of that backend's GPUs. This is not batching: one video is made, just faster.
+    - Currently this applies to MiniMax H3 models (video and image). Other models generate on the backend's first GPU as normal.
+    - The result is the same as a one-GPU run. Each GPU works on its own share of the video's tokens, and for attention the GPUs swap data so every GPU computes exact, full attention for its share of the attention heads. Nothing is skipped or approximated.
+    - H3 Optimizations (memory optimization and sparse attention) and Torch Compile are skipped while it is on, as they replace the model code that gets split. It does not need them: each GPU only holds its share of the working memory.
+    - Each GPU's share follows its measured speed, so a slower card, or one that runs hot and clocks itself down, gets less of the work instead of holding the others up.
+- Every GPU needs every model weight at each step, streamed from system RAM. All the GPUs stream from the one copy of the model that ComfyUI keeps in RAM, so this needs about the same RAM as a one-GPU run, and the model is read from disk once.
+    - During the first step, the other GPUs read any weight that the first GPU has not loaded into RAM yet straight from the model file, so the first step takes longer than the rest.
+    - Do not pass `--fast-disk` to the backend unless your models are on a fast NVMe drive. It makes ComfyUI read model weights from disk on every use instead of keeping them in RAM, and with several GPUs each one reads the whole model from disk at every step, which is very slow on a SATA SSD or a hard drive. Without the flag, ComfyUI picks the right mode for your drive itself.
+- Under the hood this is the `SwarmMiniMaxH3MultiGPU` ComfyUI node, which you can also use in your own Comfy workflows: put it after your model loader and LoRAs, right before the sampler.
+
 ## More Machines With GPUs
 
 - If you have more machines in your home:

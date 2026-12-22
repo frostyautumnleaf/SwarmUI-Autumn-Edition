@@ -426,6 +426,8 @@ public class WorkflowGeneratorSteps
         }, -4);
         AddModelGenStep(g =>
         {
+            // Multi-GPU generation splits the stock MiniMax H3 blocks across GPUs, so nodes that replace that block code (H3 Optimizations, Torch Compile) are left out.
+            bool multiGPU = (g.IsMiniMaxH3() || g.IsMiniMaxH3Image()) && g.Features.Contains("multigpu_generation") && g.UserInput.Get(ComfyUIBackendExtension.MultiGPUGeneration, false);
             if (g.Features.Contains("aitemplate") && g.UserInput.Get(ComfyUIBackendExtension.AITemplateParam))
             {
                 string aitLoad = g.CreateNode("AITemplateLoader", new JObject()
@@ -471,7 +473,7 @@ public class WorkflowGeneratorSteps
                 string sparseNode = g.CreateNode("BlockSparseAttention", sparseInputs);
                 g.LoadingModel = [sparseNode, 0];
             }
-            if (g.IsMiniMaxH3() && g.Features.Contains("h3_optimizations"))
+            if (g.IsMiniMaxH3() && g.Features.Contains("h3_optimizations") && !multiGPU)
             {
                 // Both nodes are always sent when the 'H3 Optimizations' group is enabled in the UI, so their presence marks the group as on.
                 // This runs for every H3 model load (including the Image To Video step's separate load), as these nodes patch the loaded model.
@@ -529,7 +531,7 @@ public class WorkflowGeneratorSteps
                     g.LoadingModel = [h3SparseNode, 0];
                 }
             }
-            if (g.UserInput.TryGet(T2IParamTypes.TorchCompile, out string compileMode) && compileMode != "Disabled")
+            if (g.UserInput.TryGet(T2IParamTypes.TorchCompile, out string compileMode) && compileMode != "Disabled" && !multiGPU)
             {
                 string torchCompile = g.CreateNode("TorchCompileModel", new JObject()
                 {
@@ -537,6 +539,16 @@ public class WorkflowGeneratorSteps
                     ["backend"] = compileMode
                 });
                 g.LoadingModel = [torchCompile, 0];
+            }
+            if (multiGPU)
+            {
+                // Last model patch, so the per-GPU model copies pick up every LoRA and patch applied before it.
+                string multiGPUNode = g.CreateNode("SwarmMiniMaxH3MultiGPU", new JObject()
+                {
+                    ["model"] = g.LoadingModel,
+                    ["max_gpus"] = 0
+                });
+                g.LoadingModel = [multiGPUNode, 0];
             }
         }, -3);
         #endregion

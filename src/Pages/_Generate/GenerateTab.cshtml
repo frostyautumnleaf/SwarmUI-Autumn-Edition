@@ -12,6 +12,10 @@
                 <div class="tab-pane show active genpage-bottom-tab" id="Input-Sidebar-Main-Tab" role="tabpanel">
                     <span class="interrupt_line"></span>
                     <div class="main_inputs_area_wrapper" id="main_inputs_area_wrapper">
+                        <label class="t2i-advanced-toggle" id="multigpu_generation_toggle" style="display:none;" title="Splits every step of a generation across all your GPUs, so one video finishes much faster. Currently applies to MiniMax H3. The result matches a one-GPU run.">
+                            <span class="translate">Multi-GPU generation</span>
+                            <span class="form-check form-switch toggle-switch display-inline-block"><input class="auto-slider-toggle form-check-input" type="checkbox" id="multigpu_generation_checkbox" onclick="toggleMultiGPUGeneration()" autocomplete="off"/><div class="auto-slider-toggle-content"></div></span>
+                        </label>
                         <div class="input_filter_container">
                             <input type="text translate" class="main_inputs_filter auto-text" id="main_inputs_filter" oninput="hideUnsupportableParams()" placeholder="Filter parameters..." />
                             <span class="clear_input_icon" id="clear_input_icon" onclick="clearParamFilterInput()">&#x2715;</span>

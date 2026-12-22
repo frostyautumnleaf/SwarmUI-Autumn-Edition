@@ -1142,6 +1142,40 @@ function toggle_advanced() {
     hideUnsupportableParams();
 }
 
+/** Copies the sidebar's 'Multi-GPU generation' switch into the hidden 'Multi-GPU Generation' parameter, which saves it and sends it with each generation. */
+function toggleMultiGPUGeneration() {
+    let toggler = getRequiredElementById('multigpu_generation_checkbox');
+    let input = document.getElementById('input_multigpugeneration');
+    if (!input) {
+        return;
+    }
+    input.checked = toggler.checked;
+    triggerChangeFor(input);
+}
+
+/** Shows the sidebar's 'Multi-GPU generation' switch only when the backend supports it, and keeps it matching the hidden parameter (also when presets or reused parameters change that). */
+function syncMultiGPUGenerationToggle() {
+    let label = document.getElementById('multigpu_generation_toggle');
+    let toggler = document.getElementById('multigpu_generation_checkbox');
+    if (!label || !toggler) {
+        return;
+    }
+    let input = document.getElementById('input_multigpugeneration');
+    let param = gen_param_types.find(p => p.id == 'multigpugeneration');
+    let supported = input && param && !param.feature_missing;
+    label.style.display = supported ? '' : 'none';
+    if (!input) {
+        return;
+    }
+    toggler.checked = input.checked;
+    if (!input.dataset.multigpu_synced) {
+        input.dataset.multigpu_synced = 'true';
+        input.addEventListener('change', () => {
+            toggler.checked = input.checked;
+        });
+    }
+}
+
 /** Adds prompt image, audio, and video data and metadata from an added-image-area to a generation input. */
 function addPromptMediaToInput(input, addedImageArea, extraMetadata) {
     let mediaTypes = { IMG: 'promptimages', AUDIO: 'promptaudios', VIDEO: 'promptvideos' };
@@ -1729,6 +1763,7 @@ function hideUnsupportableParams() {
             }
         }
     }
+    syncMultiGPUGenerationToggle();
 }
 
 /**
