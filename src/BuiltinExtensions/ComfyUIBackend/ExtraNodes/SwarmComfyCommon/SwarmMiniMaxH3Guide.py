@@ -5,6 +5,8 @@ This node only drives its nodes through ComfyUI's node registry, in the order it
 and then optionally its Structured Prompt Enhancer, which writes with the video model's own text encoder (plus a temporary generation tail, when that encoder
 only holds the first 50 layers).
 """
+import contextlib
+import importlib
 import json
 import re
 
@@ -232,7 +234,36 @@ def build_plan(prompt, frames, visual_style, soundscape, music, assets, media, r
     return plan, written
 
 
-def enhance_plan(plan_context, clip, clip_tail, mode, thinking, max_new_tokens, sampling, temperature, seed, analyse, note):
+@contextlib.contextmanager
+def tail_writer(module_name: str, multi_gpu: bool):
+    """While active and wanted, the Guide's text generation with a tail runs on every GPU. Anything that cannot be written that way is written as the Guide normally does."""
+    if not multi_gpu:
+        yield
+        return
+    from . import SwarmStrataWriter
+    try:
+        module = importlib.import_module(module_name.rpartition(".")[0] + ".hybrid_tail")
+        original = module.generate_with_tail
+    except (ImportError, AttributeError, ValueError):
+        print("[Swarm] MiniMax H3 Guide: this version of the Guide generates text in another way, so it is not split across GPUs.")
+        yield
+        return
+
+    def generate_with_tail(clip, tail_name, tokens, generation_options):
+        try:
+            return SwarmStrataWriter.write_tokens(clip, tail_name, tokens, generation_options)
+        except (SwarmStrataWriter.StrataUnavailable, OSError) as ex:
+            print(f"[Swarm] MiniMax H3 Guide: writing on one GPU, which is much slower, as the multi-GPU writer cannot be used: {ex}.")
+        return original(clip, tail_name, tokens, generation_options)
+
+    module.generate_with_tail = generate_with_tail
+    try:
+        yield
+    finally:
+        module.generate_with_tail = original
+
+
+def enhance_plan(plan_context, clip, clip_tail, mode, thinking, max_new_tokens, sampling, temperature, seed, analyse, note, multi_gpu=False):
     """Has the Guide's Structured Prompt Enhancer expand the prose of a compiled plan. Returns the prompt and its report."""
     import sys
     if clip is None:
@@ -247,10 +278,11 @@ def enhance_plan(plan_context, clip, clip_tail, mode, thinking, max_new_tokens, 
         spec = cls.INPUT_TYPES().get("optional", {}).get("clip_tail")
         # The Guide's tail is a small descriptor from its loader node, and older or newer versions may also take the file name itself.
         tail = clip_tail if spec and isinstance(spec[0], (list, tuple)) else {"tail_name": clip_tail}
-    out = call_guide("MiniMaxH3PlanV2PromptEnhancer", clip=clip, plan_context=plan_context, system_prompt=system_prompt, visual_analysis=VISUAL_ANALYSIS[1 if analyse else 0],
-                     analysis_long_edge=512, video_analysis_fps=1.0, max_analysis_frames=8, max_new_tokens=int(max_new_tokens), sampling=sampling, temperature=float(temperature),
-                     top_k=64, top_p=0.95, min_p=0.05, repetition_penalty=1.02, presence_penalty=0.0, seed=int(seed), thinking=bool(thinking), clip_tail=tail,
-                     offload_after_generation=False, enhancement_mode=mode)
+    with tail_writer(cls.__module__, multi_gpu and tail is not None):
+        out = call_guide("MiniMaxH3PlanV2PromptEnhancer", clip=clip, plan_context=plan_context, system_prompt=system_prompt, visual_analysis=VISUAL_ANALYSIS[1 if analyse else 0],
+                         analysis_long_edge=512, video_analysis_fps=1.0, max_analysis_frames=8, max_new_tokens=int(max_new_tokens), sampling=sampling, temperature=float(temperature),
+                         top_k=64, top_p=0.95, min_p=0.05, repetition_penalty=1.02, presence_penalty=0.0, seed=int(seed), thinking=bool(thinking), clip_tail=tail,
+                         offload_after_generation=False, enhancement_mode=mode)
     prompt, report = out[0], str(out[-1])
     if report.startswith("Structured enhancement skipped"):
         # Skipped means the text encoder cannot write text at all, which no prompt text fixes, so it must not look like it worked.
@@ -260,7 +292,7 @@ def enhance_plan(plan_context, clip, clip_tail, mode, thinking, max_new_tokens, 
 
 def compile_guide_prompt(prompt, frames, visual_style, soundscape, music, prompt_style, assets, media, replaces="", replace_policy="identity", language="English", camera="",
                          loras="[]", enhance=False, clip=None, clip_tail="", mode=ENHANCEMENT_MODES[0], thinking=False, max_new_tokens=1200, sampling="sample", temperature=0.65,
-                         seed=0, analyse=False):
+                         seed=0, analyse=False, multi_gpu=False):
     """Compiles one prompt and its references into one H3 prompt with the Guide. Returns the prompt and a short report."""
     try:
         parsed = json.loads(assets or "[]")
@@ -279,7 +311,7 @@ def compile_guide_prompt(prompt, frames, visual_style, soundscape, music, prompt
     brief, plan_context, problems = merged[0], merged[2], str(merged[3])
     report = problems
     if enhance:
-        brief, enhanced_report = enhance_plan(plan_context, clip, clip_tail, mode, thinking, max_new_tokens, sampling, temperature, seed, analyse, note)
+        brief, enhanced_report = enhance_plan(plan_context, clip, clip_tail, mode, thinking, max_new_tokens, sampling, temperature, seed, analyse, note, multi_gpu)
         report = f"{problems}\n\n{enhanced_report}"
     return brief, report
 
@@ -312,6 +344,7 @@ class SwarmMiniMaxH3GuidePrompt:
             "clip": ("CLIP", {"tooltip": "The MiniMax H3 text encoder. Only used to enhance the prompt, which it writes with."}),
             "clip_tail": ("STRING", {"default": "", "tooltip": "Name of a layers 50-63 generation tail file, for the 50 layer H3 text encoder. Loaded only while the prompt is enhanced."}),
             "loras": ("STRING", {"default": "[]", "tooltip": "JSON list describing the LoRAs on the video model: name, trigger, description, usage."}),
+            "multi_gpu": ("BOOLEAN", {"default": False, "tooltip": "Writes the enhanced prompt on every GPU at once, with the strata-qwen3vl engine that SwarmUI can set up. Without the engine, it is written on one GPU."}),
         }
         optional.update({f"ref_image_{i}": ("IMAGE",) for i in range(MAX_IMAGES)})
         optional.update({f"ref_video_{i}": ("IMAGE",) for i in range(MAX_VIDEOS)})
@@ -327,7 +360,7 @@ class SwarmMiniMaxH3GuidePrompt:
     DESCRIPTION = "Compiles a prompt and its references into a MiniMax H3 prompt with the MiniMax H3 Guide's Plan v2 nodes, and can enhance it with the video model's own text encoder."
 
     def compile(self, prompt, frames, visual_style, soundscape, music, prompt_style, assets, replaces, replace_policy, language, camera, enhance, enhancement_mode, thinking, visual_analysis,
-                max_new_tokens, sampling, temperature, seed, clip=None, clip_tail="", loras="[]", **refs):
+                max_new_tokens, sampling, temperature, seed, clip=None, clip_tail="", loras="[]", multi_gpu=False, **refs):
         media = {
             "image": [refs[f"ref_image_{i}"] for i in range(MAX_IMAGES) if refs.get(f"ref_image_{i}") is not None],
             "video": [refs[f"ref_video_{i}"] for i in range(MAX_VIDEOS) if refs.get(f"ref_video_{i}") is not None],
@@ -338,7 +371,7 @@ class SwarmMiniMaxH3GuidePrompt:
             if len([a for a in parsed if a.get("kind") == kind]) != len(media[kind]):
                 raise ValueError(f"MiniMax H3 Guide got {len(media[kind])} {kind} input(s) for {len([a for a in parsed if a.get('kind') == kind])} {kind} reference(s).")
         brief, report = compile_guide_prompt(prompt, frames, visual_style, soundscape, music, prompt_style, assets, media, replaces, replace_policy, language, camera, loras, enhance, clip,
-                                             clip_tail, enhancement_mode, thinking, max_new_tokens, sampling, temperature, seed, visual_analysis)
+                                             clip_tail, enhancement_mode, thinking, max_new_tokens, sampling, temperature, seed, visual_analysis, multi_gpu)
         print(f"[Swarm] MiniMax H3 Guide compiled prompt:\n{brief}\n[Swarm] MiniMax H3 Guide report:\n{report}")
         return {"ui": {"swarm_openh3ir_prompt": [brief]}, "result": (brief,)}
 

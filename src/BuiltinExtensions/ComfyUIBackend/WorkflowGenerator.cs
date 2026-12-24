@@ -2807,6 +2807,10 @@ public partial class WorkflowGenerator
             if (UserInput.TryGet(ComfyUIBackendExtension.H3GuideTail, out T2IModel tail))
             {
                 inputs["clip_tail"] = tail.Name;
+                if (Features.Contains("multigpu_generation") && UserInput.Get(ComfyUIBackendExtension.MultiGPUGeneration, false))
+                {
+                    inputs["multi_gpu"] = true;
+                }
             }
         }
         // The LoRA notes are the same ones that OpenH3 IR's writer gets.

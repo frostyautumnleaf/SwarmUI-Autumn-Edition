@@ -52,10 +52,10 @@ public static class OpenH3IRStrata
     /// <summary>The picture token limits the running server was started with, as 'min-max'.</summary>
     public static string RunningImageTokens;
 
-    /// <summary>Runs one step of setting up, and throws with the end of its output if it fails.</summary>
-    public static async Task RunStep(string step, string program, string[] args, string workingDirectory)
+    /// <summary>Runs one step of setting up, and throws with the end of its output if it fails. <paramref name="logName"/> is the prefix of its log lines.</summary>
+    public static async Task RunStep(string step, string program, string[] args, string workingDirectory, string logName = "OpenH3-IR Strata")
     {
-        Logs.Info($"[OpenH3-IR Strata] {step}...");
+        Logs.Info($"[{logName}] {step}...");
         ProcessStartInfo start = new(program, args) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = workingDirectory };
         Queue<string> tail = new();
         void onLine(object sender, DataReceivedEventArgs e)
@@ -64,7 +64,7 @@ public static class OpenH3IRStrata
             {
                 return;
             }
-            Logs.Verbose($"[OpenH3-IR Strata] {e.Data}");
+            Logs.Verbose($"[{logName}] {e.Data}");
             lock (tail)
             {
                 tail.Enqueue(e.Data);

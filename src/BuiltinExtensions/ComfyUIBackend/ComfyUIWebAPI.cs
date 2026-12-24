@@ -233,6 +233,12 @@ public static class ComfyUIWebAPI
                     ComfyUIBackendExtension.FeaturesSupported.Add("openh3ir_llm_gpu");
                     continue;
                 }
+                if (featureData.ID == "h3guide_multigpu")
+                {
+                    await H3GuideStrata.Install();
+                    ComfyUIBackendExtension.FeaturesSupported.Add("h3guide_multigpu");
+                    continue;
+                }
                 if (featureData.ID == "openh3ir_model")
                 {
                     await OpenH3IRLocalLLM.DownloadModel();

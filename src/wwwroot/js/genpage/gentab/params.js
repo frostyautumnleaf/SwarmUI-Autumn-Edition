@@ -1956,8 +1956,8 @@ function getParamById(id) {
     return param;
 }
 
-/** Adds a button to the given group to install a feature. */
-function addInstallButton(groupId, featureId, installId, buttonText) {
+/** Adds a button to the given group to install a feature. If 'onlyWithFeature' is given, the button only shows while the backend has that other feature. */
+function addInstallButton(groupId, featureId, installId, buttonText, onlyWithFeature = null) {
     postParamBuildSteps.push(() => {
         let targetGroup = document.getElementById(`input_group_content_${groupId}`);
         if (targetGroup && !currentBackendFeatureSet.includes(featureId)) {
@@ -1971,6 +1971,12 @@ function addInstallButton(groupId, featureId, installId, buttonText) {
                 installButton.remove();
             }
         }
+        else if (onlyWithFeature) {
+            let installButton = document.getElementById(`${groupId}_${installId}_install_button`);
+            if (installButton) {
+                installButton.style.display = currentBackendFeatureSet.includes(onlyWithFeature) ? '' : 'none';
+            }
+        }
     });
 }
 
@@ -1978,3 +1984,4 @@ function addInstallButton(groupId, featureId, installId, buttonText) {
 addInstallButton('openhir', 'openh3ir_llm', 'openh3ir_llm', 'Set up local CPU LLM');
 addInstallButton('openhir', 'openh3ir_llm_gpu', 'openh3ir_llm_gpu', 'Set up local GPU LLM');
 addInstallButton('openhir', 'openh3ir_model', 'openh3ir_model', 'Download default model');
+addInstallButton('minimaxhguide', 'h3guide_multigpu', 'h3guide_multigpu', 'Set up multi-GPU enhancement', 'multigpu_generation');

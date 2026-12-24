@@ -638,6 +638,21 @@ MiniMax H3's normal text encoder only holds the first 50 layers of Qwen3-VL-32B,
 
 If the text encoder is already a complete Qwen3-VL or Qwen3.5 model that can write text, leave `MiniMax H3 Guide Tail` off: the Guide then uses its normal generation. Switching on `MiniMax H3 Guide Enhance` with the 50 layer encoder and no tail stops with an error that says so, rather than quietly using the unenhanced prompt. The Guide says that DynamicVRAM can stream the 32B model, that running it in under 32 GB depends on the hardware and may be slow, and that DynamicVRAM should stay enabled: `--highvram` and `--gpu-only` defeat the low-VRAM path.
 
+##### MiniMax H3 Guide Prompt Enhancement On Several GPUs
+
+By default the enhancement runs on one GPU, and a 32B model that does not fit in its memory writes slowly. If you have several Nvidia GPUs (Linux only for now), all of them can write it together, which is far faster:
+
+1. Turn on the `Multi-GPU generation` switch at the top of the parameter sidebar (see [Using More GPUs](/docs/Using%20More%20GPUs.md)).
+2. Click `Set up multi-GPU enhancement` in the `MiniMax H3 Guide` group, once. This builds a small engine from [Strata](<https://github.com/frostyautumnleaf/strata-autumn-edition>) on your machine, which needs the CUDA toolkit, CMake, Ninja, a C++ compiler and git.
+3. Generate as usual, with `MiniMax H3 Guide Enhance` on and the `MiniMax H3 Guide Tail` picked.
+
+- Measured on three RTX 3060 12 GB, for one prompt with nine pictures and a video attached: the whole Guide step took 16 seconds, and 698 seconds the normal way on one GPU. With `MiniMax H3 Guide Look At References` on, it took 36 seconds (not measured on one GPU).
+    - That is with the text encoder's files still in RAM from an earlier use. When they had to be read from a SATA SSD again, the step took 74 seconds, 58 of them loading. The video model can push the files out of RAM, so expect this for the next video too, unless you have RAM to spare.
+- It reads the same text encoder and tail files that ComfyUI uses. No model is downloaded, converted or copied.
+- The GPUs together need about 30 GB of free video memory for the model, plus about 1 GB each. While it writes, ComfyUI's models are unloaded from the GPUs, and they load again afterwards.
+- The wording differs from what one GPU would write with the same seed, because the engine draws its own random numbers. The sampling settings mean the same.
+- If it cannot be used (not set up, too little video memory, LoRAs on the text encoder, or an int8 file it cannot read), the Guide writes on one GPU as before, and the ComfyUI log says why.
+
 ### MiniMax H3 Image Generation
 
 You can generate images with MiniMax H3 in Swarm by just setting Frames to `2`. This similar to other video models, with a key exception: H3 will actually generate 5 frames, and then discard 4. While direct single-frame generation is possible in H3, quality suffers severely as it is not a trained case.

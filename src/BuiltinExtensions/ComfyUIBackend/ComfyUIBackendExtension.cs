@@ -149,6 +149,10 @@ public class ComfyUIBackendExtension : Extension
         {
             FeaturesSupported.UnionWith(["openh3ir_model"]);
         }
+        if (H3GuideStrata.IsInstalled)
+        {
+            FeaturesSupported.UnionWith(["h3guide_multigpu"]);
+        }
         Program.PreShutdownEvent += OpenH3IRLocalLLM.Stop;
         Program.PreShutdownEvent += OpenH3IRStrata.Stop;
         if (Directory.Exists($"{FilePath}DLNodes/ComfyUI-OpenH3-IR"))
@@ -1190,7 +1194,7 @@ public class ComfyUIBackendExtension : Extension
             "0", IgnoreIf: "0", Min: 0, Max: int.MaxValue, FeatureFlag: guideFlags, Group: GroupH3Guide, Permission: Permissions.ParamVideo, OrderPriority: 28, IsAdvanced: true, DependNonDefault: H3GuideEnhance.Type.ID, DoNotPreview: true
             ));
         // ================================================ Multi-GPU ================================================
-        MultiGPUGeneration = T2IParamTypes.Register<bool>(new("Multi-GPU Generation", "Splits every model step of a generation across all your GPUs, so one video finishes much faster (this is not batching).\nCurrently applies to MiniMax H3 models. The result is the same as a one-GPU run.\nNeeds no backend setup when you have a single self-start ComfyUI backend (on Linux): it can reach every Nvidia GPU, and only uses the extra ones while this is on.\nWhile on, H3 Optimizations (memory optimization and sparse attention) and Torch Compile are skipped for MiniMax H3, as they replace the model code that gets split.\nSet with the switch at the top of the sidebar.",
+        MultiGPUGeneration = T2IParamTypes.Register<bool>(new("Multi-GPU Generation", "Splits every model step of a generation across all your GPUs, so one video finishes much faster (this is not batching).\nCurrently applies to MiniMax H3 models. The result is the same as a one-GPU run.\nNeeds no backend setup when you have a single self-start ComfyUI backend (on Linux): it can reach every Nvidia GPU, and only uses the extra ones while this is on.\nThe MiniMax H3 Guide's prompt enhancement also runs on all GPUs while this is on, once 'Set up multi-GPU enhancement' in its group has been used.\nWhile on, H3 Optimizations (memory optimization and sparse attention) and Torch Compile are skipped for MiniMax H3, as they replace the model code that gets split.\nSet with the switch at the top of the sidebar.",
             "false", IgnoreIf: "false", FeatureFlag: "multigpu_generation", VisibleNormally: false, OrderPriority: -80, ChangeWeight: 1, DoNotPreview: true
             ));
         // ================================================ H3 Optimizations ================================================

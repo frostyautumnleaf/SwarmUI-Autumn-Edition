@@ -25,6 +25,7 @@ Separate backends per GPU run separate generations side by side. To instead make
 - Every GPU needs every model weight at each step, streamed from system RAM. All the GPUs stream from the one copy of the model that ComfyUI keeps in RAM, so this needs about the same RAM as a one-GPU run, and the model is read from disk once.
     - During the first step, the other GPUs read any weight that the first GPU has not loaded into RAM yet straight from the model file, so the first step takes longer than the rest.
     - Do not pass `--fast-disk` to the backend unless your models are on a fast NVMe drive. It makes ComfyUI read model weights from disk on every use instead of keeping them in RAM, and with several GPUs each one reads the whole model from disk at every step, which is very slow on a SATA SSD or a hard drive. Without the flag, ComfyUI picks the right mode for your drive itself.
+- The [MiniMax H3 Guide](/docs/Video%20Model%20Support.md#minimax-h3-guide-prompt-enhancement-on-several-gpus)'s prompt enhancement also uses all the GPUs while the switch is on. It needs a one-time setup: click `Set up multi-GPU enhancement` in the `MiniMax H3 Guide` group.
 - Under the hood this is the `SwarmMiniMaxH3MultiGPU` ComfyUI node, which you can also use in your own Comfy workflows: put it after your model loader and LoRAs, right before the sampler.
 
 ## More Machines With GPUs
