@@ -78,7 +78,7 @@ SwarmUI is by Alex "mcmonkey" Goodwin and is under the [MIT license](LICENSE.txt
 
 This project:
 - embeds a copy of [7-zip](https://7-zip.org/download.html) (LGPL).
-- has the ability to auto-install [ComfyUI](https://github.com/comfyanonymous/ComfyUI) (GPL).
+- has the ability to auto-install [comfyui-autumn-edition](https://github.com/frostyautumnleaf/comfyui-autumn-edition), a version of [ComfyUI](https://github.com/comfyanonymous/ComfyUI) (GPL).
 - has the option to use as a backend [AUTOMATIC1111/stable-diffusion-webui](https://github.com/AUTOMATIC1111/stable-diffusion-webui) (AGPL).
 - can automatically install [christophschuhmann/improved-aesthetic-predictor](https://github.com/christophschuhmann/improved-aesthetic-predictor) (Apache2) and [yuvalkirstain/PickScore](https://github.com/yuvalkirstain/PickScore) (MIT).
 - can automatically install [git-for-windows](https://git-scm.com/download/win) (GPLv2).

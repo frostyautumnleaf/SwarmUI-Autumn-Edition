@@ -18,7 +18,7 @@ mkdir dlbackend
 
 cd dlbackend
 
-git clone https://github.com/comfyanonymous/ComfyUI
+git clone https://github.com/frostyautumnleaf/comfyui-autumn-edition ComfyUI
 
 cd ComfyUI
 

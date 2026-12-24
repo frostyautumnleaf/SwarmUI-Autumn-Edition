@@ -1,6 +1,6 @@
 # ComfyUI Backend Extension For SwarmUI
 
-This extension enables the use of [ComfyUI](https://github.com/comfyanonymous/ComfyUI) as a backend provider for SwarmUI.
+This extension enables the use of [ComfyUI](https://github.com/comfyanonymous/ComfyUI) as a backend provider for SwarmUI. The version it installs and updates from is [comfyui-autumn-edition](https://github.com/frostyautumnleaf/comfyui-autumn-edition).
 
 Among other benefits, this enables you to use custom ComfyUI-API workflow files within SwarmUI.
 

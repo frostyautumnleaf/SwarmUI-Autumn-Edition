@@ -549,6 +549,21 @@ public class WorkflowGeneratorSteps
                     ["max_gpus"] = 0
                 });
                 g.LoadingModel = [multiGPUNode, 0];
+                if (g.Features.Contains("multigpu_encoders") && g.LoadingClip is not null && g.LoadingVAE is not null)
+                {
+                    string multiGPUClip = g.CreateNode("MiniMaxH3MultiGPUCLIP", new JObject()
+                    {
+                        ["clip"] = g.LoadingClip,
+                        ["max_gpus"] = 0
+                    });
+                    g.LoadingClip = [multiGPUClip, 0];
+                    string multiGPUVae = g.CreateNode("MiniMaxH3MultiGPUVAE", new JObject()
+                    {
+                        ["vae"] = g.LoadingVAE,
+                        ["max_gpus"] = 0
+                    });
+                    g.LoadingVAE = [multiGPUVae, 0];
+                }
             }
         }, -3);
         #endregion

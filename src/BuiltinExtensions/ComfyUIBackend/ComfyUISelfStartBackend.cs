@@ -143,6 +143,34 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
         ("pip", "pip", ">=", "25.0") // Don't need latest, just can't be too old, this is mostly just here for a sanity check.
     ];
 
+    /// <summary>The git repo ComfyUI is installed and updated from: a version of ComfyUI that can run one MiniMax H3 generation on several GPUs.</summary>
+    public static string ComfyRepoURL = "https://github.com/frostyautumnleaf/comfyui-autumn-edition";
+
+    /// <summary>The official ComfyUI repos, in lowercase. Installs that track one of these are moved to <see cref="ComfyRepoURL"/>, any other repo (eg a user's own fork) is left alone.</summary>
+    public static HashSet<string> OfficialComfyRepos = ["https://github.com/comfyanonymous/comfyui", "https://github.com/comfy-org/comfyui"];
+
+    /// <summary>If the ComfyUI install in the given folder still tracks the official ComfyUI repo, moves it to <see cref="ComfyRepoURL"/>.
+    /// The commit it was on is kept as the branch 'official-comfyui'. Local changes are never thrown away: git refuses the switch if they are in the way.</summary>
+    public static async Task EnsureComfyRepo(string path)
+    {
+        string origin = (await Utilities.RunGitProcess("remote get-url origin", path)).Trim();
+        string cleaned = origin.ToLowerFast().TrimEnd('/');
+        if (cleaned.EndsWith(".git"))
+        {
+            cleaned = cleaned[..^".git".Length];
+        }
+        if (!OfficialComfyRepos.Contains(cleaned))
+        {
+            return;
+        }
+        Logs.Init($"Switching the ComfyUI install at '{path}' from '{origin}' to '{ComfyRepoURL}'...");
+        foreach (string command in new string[] { $"remote set-url origin {ComfyRepoURL}", "fetch origin", "branch -f official-comfyui HEAD", "checkout -B master origin/master" })
+        {
+            string response = await Utilities.RunGitProcess(command, path);
+            Logs.Debug($"ComfyUI repo switch, git {command} response: {response.Trim()}");
+        }
+    }
+
     /// <summary>Downloads or updates the named relevant ComfyUI custom node repo.</summary>
     public async Task<ComfyUISelfStartBackend[]> EnsureNodeRepo(string url, bool skipPipCache = false, bool doRestart = true)
     {
@@ -445,6 +473,7 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
                 try
                 {
                     string path = Path.GetFullPath(Settings.StartScript).Replace('\\', '/').BeforeLast('/');
+                    await EnsureComfyRepo(path);
                     AddLoadStatus("Running git pull in comfy folder...");
                     string response = (await Utilities.RunGitProcess(autoUpd == "aggressive" ? "pull --autostash" : "pull", path)).Trim();
                     AddLoadStatus($"Comfy git pull response: {response}");

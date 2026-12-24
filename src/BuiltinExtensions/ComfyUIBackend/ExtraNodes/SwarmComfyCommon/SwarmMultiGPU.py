@@ -24,6 +24,12 @@ import comfy.ldm.minimax.model as h3
 import comfy.model_management, comfy.model_prefetch, comfy.multigpu, comfy.patcher_extension, comfy.pinned_memory, comfy.quant_ops
 from comfy_api.latest import io
 
+try:
+    # comfyui-autumn-edition has its own, faster version of this file's code. What is here serves other ComfyUI versions.
+    import comfy.ldm.minimax.parallel as native_split
+except ImportError:
+    native_split = None
+
 KEY = "swarm_multigpu_sequence_parallel"
 # How many pieces each GPU's attention heads are cut into, so copies of one piece overlap attention on another.
 HEAD_CHUNKS = 4
@@ -607,6 +613,8 @@ class SwarmMiniMaxH3MultiGPU(io.ComfyNode):
     def execute(cls, model, max_gpus=0) -> io.NodeOutput:
         if not isinstance(model.get_model_object("diffusion_model"), h3.MiniMaxH3Model):
             raise ValueError("Swarm MiniMax H3 Multi-GPU only supports MiniMax H3 models.")
+        if native_split is not None:
+            return io.NodeOutput(native_split.split_model(model, max_gpus))
         devices = comfy.model_management.get_all_torch_devices(exclude_current=False)
         count = len(devices) if max_gpus <= 0 else min(max_gpus, len(devices))
         if any(device.type != "cuda" for device in devices[:count]):
