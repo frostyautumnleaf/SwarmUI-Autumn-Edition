@@ -18,6 +18,7 @@ SwarmUI is free-and-open-source pure-local runnable software. That means, in sho
 - Naturally when installing, you pull software from `github.com`, `pypi` servers, `nuget` servers, etc.
 - Swarm will generally try to auto-update ComfyUI and custom nodes, this will perform a `git pull` to `github.com`, which GitHub has anonymous statistic counters for events.
     - You can disable auto updating in Server->Backends->edit the backend->disable AutoUpdate
+    - If the `ComfyVersion` setting there does not match the installed ComfyUI, the other version is downloaded from `github.com` once, even with AutoUpdate off
 - Swarm does not auto-update itself by default (though you can enable this), but you can manual update in a couple clicks, and this of course downloads from `github.com` and `nuget` servers
 - Swarm cannot rigidly guarantee no dependencies ever phone home. If you discover any start doing that, please report it immediately on the SwarmUI GitHub issues page or Discord, we will take corrective action.
 - If you run on a remote server, obviously the provider of that server has access to your data, and potentially the networking in between may be interceptable.

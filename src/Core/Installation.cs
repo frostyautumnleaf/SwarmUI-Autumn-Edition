@@ -187,7 +187,7 @@ public class Installation
         string path = "dlbackend/comfy/ComfyUI/main.py";
         string comfyFolderPath = Path.GetFullPath("dlbackend/comfy");
         await Output("Prepping ComfyUI's git repo...");
-        await ComfyUISelfStartBackend.EnsureComfyRepo($"{comfyFolderPath}/ComfyUI");
+        await ComfyUISelfStartBackend.EnsureComfyRepo($"{comfyFolderPath}/ComfyUI", "autumn");
         string fetchResp = await Utilities.RunGitProcess($"fetch", $"{comfyFolderPath}/ComfyUI");
         Logs.Debug($"ComfyUI Install git fetch response: {fetchResp}");
         string checkoutResp = await Utilities.RunGitProcess($"checkout master --force", $"{comfyFolderPath}/ComfyUI");

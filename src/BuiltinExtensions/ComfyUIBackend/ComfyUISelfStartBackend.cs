@@ -26,6 +26,10 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
         [ConfigComment("If unchecked, the system will automatically add some relevant arguments to the comfy launch. If checked, automatic args (other than port) won't be added.")]
         public bool DisableInternalArgs = false;
 
+        [ConfigComment("Which version of ComfyUI to run.\n'Autumn Edition' can use several GPUs for all of a MiniMax H3 generation.\n'Regular ComfyUI' is the official version. With it, Multi-GPU Generation only splits the sampling steps.\nIf the other version is installed, it is switched when the backend starts. This downloads from GitHub, even if AutoUpdate is off.\nOnly affects a ComfyUI that SwarmUI installed (in 'dlbackend'). Backends that share one ComfyUI folder should all use the same version.")]
+        [ManualSettingsOptions(Impl = null, Vals = ["autumn", "official"], ManualNames = ["Autumn Edition", "Regular ComfyUI"])]
+        public string ComfyVersion = "autumn";
+
         [ConfigComment("Whether the Comfy backend should automatically update itself during launch.\nYou can update every launch, never update automatically, or force-update (bypasses some common git issues).")]
         [ManualSettingsOptions(Impl = null, Vals = ["true", "aggressive", "false"], ManualNames = ["Always Update", "Always Aggressively Update (Force-Update)", "Don't Update"])]
         public string AutoUpdate = "false";
@@ -143,31 +147,81 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
         ("pip", "pip", ">=", "25.0") // Don't need latest, just can't be too old, this is mostly just here for a sanity check.
     ];
 
-    /// <summary>The git repo ComfyUI is installed and updated from: a version of ComfyUI that can run one MiniMax H3 generation on several GPUs.</summary>
-    public static string ComfyRepoURL = "https://github.com/frostyautumnleaf/comfyui-autumn-edition";
+    /// <summary>The git repo of the Autumn Edition of ComfyUI, which can run one MiniMax H3 generation on several GPUs.</summary>
+    public static string AutumnComfyRepoURL = "https://github.com/frostyautumnleaf/comfyui-autumn-edition";
 
-    /// <summary>The official ComfyUI repos, in lowercase. Installs that track one of these are moved to <see cref="ComfyRepoURL"/>, any other repo (eg a user's own fork) is left alone.</summary>
+    /// <summary>The git repo of the regular, official ComfyUI.</summary>
+    public static string OfficialComfyRepoURL = "https://github.com/Comfy-Org/ComfyUI";
+
+    /// <summary>Every address of the official ComfyUI repo, in lowercase.</summary>
     public static HashSet<string> OfficialComfyRepos = ["https://github.com/comfyanonymous/comfyui", "https://github.com/comfy-org/comfyui"];
 
-    /// <summary>If the ComfyUI install in the given folder still tracks the official ComfyUI repo, moves it to <see cref="ComfyRepoURL"/>.
-    /// The commit it was on is kept as the branch 'official-comfyui'. Local changes are never thrown away: git refuses the switch if they are in the way.</summary>
-    public static async Task EnsureComfyRepo(string path)
+    /// <summary>Makes sure that only one backend at a time switches a ComfyUI install between versions, as several backends can share one install.</summary>
+    public static SemaphoreSlim ComfyRepoSwitchLock = new(1, 1);
+
+    /// <summary>Switches the ComfyUI install in the given folder between <see cref="AutumnComfyRepoURL"/> and <see cref="OfficialComfyRepoURL"/>, if it is on the other one of the two.
+    /// Any other repo (eg a user's own fork) or branch is left alone. If anything goes wrong, such as no internet or local changes that are in the way, the install stays as it was.
+    /// The commit it was on is kept as the branch 'official-comfyui' or 'autumn-comfyui'.</summary>
+    /// <param name="path">The folder that has ComfyUI's 'main.py'.</param>
+    /// <param name="version">The version to use: 'autumn' or 'official'.</param>
+    public static async Task EnsureComfyRepo(string path, string version)
     {
-        string origin = (await Utilities.RunGitProcess("remote get-url origin", path)).Trim();
-        string cleaned = origin.ToLowerFast().TrimEnd('/');
-        if (cleaned.EndsWith(".git"))
+        await ComfyRepoSwitchLock.WaitAsync(Program.GlobalProgramCancel);
+        try
         {
-            cleaned = cleaned[..^".git".Length];
+            string origin = await Utilities.RunGitProcess("remote get-url origin", path);
+            string cleaned = origin.ToLowerFast().TrimEnd('/');
+            if (cleaned.EndsWith(".git"))
+            {
+                cleaned = cleaned[..^".git".Length];
+            }
+            bool wantOfficial = version == "official";
+            bool isOther = wantOfficial ? cleaned == AutumnComfyRepoURL.ToLowerFast() : OfficialComfyRepos.Contains(cleaned);
+            if (!isOther)
+            {
+                return;
+            }
+            string target = wantOfficial ? OfficialComfyRepoURL : AutumnComfyRepoURL;
+            string backupBranch = wantOfficial ? "autumn-comfyui" : "official-comfyui";
+            string branch = await Utilities.RunGitProcess("rev-parse --abbrev-ref HEAD", path);
+            if (branch != "master" && branch != "HEAD")
+            {
+                Logs.Warning($"The ComfyUI install at '{path}' is on the git branch '{branch}' and not on 'master', so it will not be switched to '{target}'.");
+                return;
+            }
+            Logs.Init($"Switching the ComfyUI install at '{path}' from '{origin}' to '{target}'...");
+            async Task<string> git(string command)
+            {
+                string response = await Utilities.RunGitProcess(command, path);
+                Logs.Debug($"ComfyUI version switch, git {command} response: {response}");
+                return response;
+            }
+            // Downloaded under a separate name first, so that nothing has changed yet if this fails.
+            string newRef = "refs/swarm/comfy-switch";
+            await git($"update-ref -d {newRef}");
+            string fetchResponse = await git($"fetch {target} +refs/heads/master:{newRef}");
+            string newCommit = await git($"rev-parse --verify --quiet {newRef}");
+            if (string.IsNullOrWhiteSpace(newCommit))
+            {
+                Logs.Error($"Could not download '{target}', ComfyUI stays on its current version: {fetchResponse}");
+                return;
+            }
+            await git($"branch -f {backupBranch} HEAD");
+            string checkoutResponse = await git($"checkout -B master {newRef}");
+            string currentCommit = await git("rev-parse HEAD");
+            if (currentCommit != newCommit)
+            {
+                Logs.Error($"Could not switch ComfyUI to '{target}', it stays on its current version: {checkoutResponse}");
+                return;
+            }
+            await git($"remote set-url origin {target}");
+            await git("fetch origin");
+            await git("branch --set-upstream-to=origin/master master");
+            Logs.Init($"ComfyUI now uses '{target}'. The previous version is kept as the git branch '{backupBranch}'.");
         }
-        if (!OfficialComfyRepos.Contains(cleaned))
+        finally
         {
-            return;
-        }
-        Logs.Init($"Switching the ComfyUI install at '{path}' from '{origin}' to '{ComfyRepoURL}'...");
-        foreach (string command in new string[] { $"remote set-url origin {ComfyRepoURL}", "fetch origin", "branch -f official-comfyui HEAD", "checkout -B master origin/master" })
-        {
-            string response = await Utilities.RunGitProcess(command, path);
-            Logs.Debug($"ComfyUI repo switch, git {command} response: {response.Trim()}");
+            ComfyRepoSwitchLock.Release();
         }
     }
 
@@ -457,6 +511,19 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
             }
         }
         Directory.CreateDirectory(Path.GetFullPath(ComfyUIBackendExtension.Folder + "/DLNodes"));
+        string comfyFolder = Path.GetFullPath(Settings.StartScript).Replace('\\', '/').BeforeLast('/');
+        string managedFolder = Path.GetFullPath("dlbackend").Replace('\\', '/');
+        if (comfyFolder.StartsWith($"{managedFolder}/"))
+        {
+            try
+            {
+                await EnsureComfyRepo(comfyFolder, Settings.ComfyVersion.ToLowerFast());
+            }
+            catch (Exception ex)
+            {
+                Logs.Error($"Failed to switch the ComfyUI version: {ex.ReadableString()}");
+            }
+        }
         string autoUpdNodes = Settings.UpdateManagedNodes.ToLowerFast();
         List<Task> tasks = [];
         if ((autoUpdNodes == "true" || autoUpdNodes == "aggressive"))
@@ -473,7 +540,6 @@ public class ComfyUISelfStartBackend : ComfyUIAPIAbstractBackend
                 try
                 {
                     string path = Path.GetFullPath(Settings.StartScript).Replace('\\', '/').BeforeLast('/');
-                    await EnsureComfyRepo(path);
                     AddLoadStatus("Running git pull in comfy folder...");
                     string response = (await Utilities.RunGitProcess(autoUpd == "aggressive" ? "pull --autostash" : "pull", path)).Trim();
                     AddLoadStatus($"Comfy git pull response: {response}");
